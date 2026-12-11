@@ -54,7 +54,11 @@ Tipos de pista (`t`): `room`, `row`, `col`, `on`, `beside` (persona `p`), `sameR
 ## Interpretación de pistas en lenguaje natural
 
 - Abierta como artefacto en claude.ai, usa directamente a Claude.
-- En GitHub Pages pide una **clave de la API de Anthropic**, que se guarda solo en el `localStorage` del navegador y se envía directamente a `api.anthropic.com`. Sin clave se pueden escribir las restricciones en JSON.
+- En GitHub Pages se elige proveedor y se pone una clave de API:
+  - **Groq** (por defecto, gratuito y sin tarjeta): clave en [console.groq.com/keys](https://console.groq.com/keys); modelo por defecto `openai/gpt-oss-120b`, con modo JSON.
+  - **Anthropic** (de pago): modelo por defecto `claude-sonnet-5-5`.
+
+  La clave se guarda solo en el `localStorage` del navegador y se envía directamente al proveedor. El modelo se puede cambiar en el propio formulario. Sin clave, las restricciones se pueden escribir en JSON.
 
 ## Estructura
 

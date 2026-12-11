@@ -159,9 +159,14 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
       <button id="interpret" class="pri">Interpretar pistas</button>
       <span id="intMsg" class="mini"></span>
     </div>
-    <details id="keyBox" hidden style="margin-top:10px"><summary>Clave de la API de Anthropic (para interpretar pistas fuera de Claude)</summary>
-      <div class="row"><input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…" style="flex:1 1 220px"><button id="forgetKey">Olvidar</button></div>
-      <p class="mini">Se guarda solo en este navegador y se envía directamente a api.anthropic.com. No la uses en ordenadores compartidos.</p>
+    <details id="keyBox" hidden open style="margin-top:10px"><summary>Proveedor de IA para interpretar las pistas</summary>
+      <div class="row">
+        <label for="prov">Proveedor</label>
+        <select id="prov"><option value="groq">Groq (gratuito)</option><option value="anthropic">Anthropic</option></select>
+        <input id="model" aria-label="Modelo" style="flex:1 1 200px">
+      </div>
+      <div class="row" style="margin-top:8px"><input id="apiKey" type="password" autocomplete="off" aria-label="Clave de la API" style="flex:1 1 220px"><button id="forgetKey">Olvidar clave</button></div>
+      <p class="mini" id="provHelp"></p>
     </details>
     <div class="group" style="margin-top:18px">
       <h3>Restricciones <span class="mini" id="clueCount"></span></h3>
@@ -380,24 +385,48 @@ $('clueText').oninput = e => { P.clueText = e.target.value; save(); };
 $('applyClues').onclick = () => { try { const c = JSON.parse($('clueJson').value); if (!Array.isArray(c)) throw new Error('debe ser una lista'); P.clues = c; dirty(); $('clueJsonMsg').textContent = 'Aplicado.'; } catch (e) { $('clueJsonMsg').textContent = 'JSON no válido: ' + e.message; } };
 
 let samplerP = null;
-const KEY = 'murdoku-apikey';
-const getKey = () => { try { return localStorage.getItem(KEY) || '' } catch (e) { return '' } };
-$('apiKey').value = getKey();
-$('apiKey').onchange = e => { try { localStorage.setItem(KEY, e.target.value.trim()) } catch (x) {} };
-$('forgetKey').onclick = () => { $('apiKey').value = ''; try { localStorage.removeItem(KEY) } catch (x) {} };
+const PROV = {
+  groq: { key: 'gsk_…', model: 'openai/gpt-oss-120b',
+    help: 'Clave gratuita (sin tarjeta) en <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. Plan gratuito con límites por minuto y por día.' },
+  anthropic: { key: 'sk-ant-…', model: 'claude-sonnet-5-5',
+    help: 'Clave de pago en <a href="https://console.anthropic.com/" target="_blank" rel="noopener">console.anthropic.com</a>.' }
+};
+let AI = { prov: 'groq', keys: {}, models: {} };
+try { Object.assign(AI, JSON.parse(localStorage.getItem('murdoku-ai')) || {}); const old = localStorage.getItem('murdoku-apikey'); if (old && !AI.keys.anthropic) AI.keys.anthropic = old; } catch (e) {}
+const saveAI = () => { try { localStorage.setItem('murdoku-ai', JSON.stringify(AI)) } catch (e) {} };
+function showProv() {
+  const p = PROV[AI.prov];
+  $('prov').value = AI.prov; $('apiKey').placeholder = 'Clave de la API (' + p.key + ')';
+  $('apiKey').value = AI.keys[AI.prov] || ''; $('model').value = AI.models[AI.prov] || p.model;
+  $('provHelp').innerHTML = p.help + ' La clave se guarda solo en este navegador y se envía directamente al proveedor; no la uses en ordenadores compartidos.';
+}
+showProv();
+$('prov').onchange = e => { AI.prov = e.target.value; saveAI(); showProv(); };
+$('apiKey').onchange = e => { AI.keys[AI.prov] = e.target.value.trim(); saveAI(); };
+$('model').onchange = e => { AI.models[AI.prov] = e.target.value.trim(); saveAI(); };
+$('forgetKey').onclick = () => { delete AI.keys[AI.prov]; saveAI(); showProv(); };
 if (!window.claude?.use) $('keyBox').hidden = false;
-async function viaApi(prompt) {
-  const key = $('apiKey').value.trim();
-  if (!key) throw { message: 'escribe tu clave de la API de Anthropic en el recuadro de abajo' };
-  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-    body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 4000, messages: [{ role: 'user', content: prompt }] }) });
-  const j = await r.json();
+const pickJSON = txt => { const m = String(txt).match(/\{[\s\S]*\}|\[[\s\S]*\]/); if (!m) throw { message: 'la respuesta no contenía JSON' }; return JSON.parse(m[0]); };
+async function post(url, headers, body) {
+  let r;
+  try { r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }); }
+  catch (e) { throw { message: 'no se pudo contactar con el proveedor (¿conexión o bloqueo del navegador?)' }; }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 429) throw { message: 'límite de uso del proveedor alcanzado; espera un minuto' };
   if (!r.ok) throw { message: j.error?.message || ('error HTTP ' + r.status) };
-  const txt = (j.content || []).map(c => c.text || '').join('');
-  const m = txt.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
-  if (!m) throw { message: 'la respuesta no contenía JSON' };
-  return JSON.parse(m[0]);
+  return j;
+}
+async function viaApi(prompt) {
+  const key = (AI.keys[AI.prov] || '').trim(), model = AI.models[AI.prov] || PROV[AI.prov].model;
+  if (!key) throw { message: 'escribe la clave de la API en el recuadro de abajo' };
+  if (AI.prov === 'groq') {
+    const j = await post('https://api.groq.com/openai/v1/chat/completions', { authorization: 'Bearer ' + key },
+      { model, temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] });
+    return pickJSON(j.choices?.[0]?.message?.content || '');
+  }
+  const j = await post('https://api.anthropic.com/v1/messages', { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    { model, max_tokens: 4000, messages: [{ role: 'user', content: prompt }] });
+  return pickJSON((j.content || []).map(c => c.text || '').join(''));
 }
 const sampler = () => samplerP ||= (async () => {
   const s = window.claude?.use ? await window.claude.use('sample') : null;
