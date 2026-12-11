@@ -1,0 +1,194 @@
+// ===== Núcleo Murdoku: validación, modelo PLE (formato LP), solver CP y descripción de pistas =====
+const Core = (() => {
+  const norm = s => String(s ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+  // Resuelve nombres -> índices y devuelve estructura de trabajo
+  function prepare(P) {
+    const n = P.n, N = P.people.length, errors = [];
+    if (N !== n) errors.push(`Hay ${N} personas pero la cuadrícula es ${n}×${n}: deben coincidir (una por fila y columna).`);
+    if (P.victim == null || P.victim < 0 || P.victim >= N) errors.push('Marca quién es la víctima.');
+    const pIdx = name => { const i = P.people.findIndex(p => norm(p.name) === norm(name)); if (i < 0) errors.push(`Persona desconocida: «${name}»`); return i; };
+    const rIdx = name => { const i = P.rooms.findIndex(r => norm(r.name) === norm(name)); if (i < 0) errors.push(`Habitación desconocida: «${name}»`); return i; };
+    const oIdx = name => { const i = P.objectTypes.findIndex(o => norm(o.name) === norm(name)); if (i < 0) errors.push(`Objeto desconocido: «${name}»`); return i; };
+    const cells = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) cells.push({ i, j, r: P.cellRoom[i][j], o: P.cellObj[i][j] });
+    const at = (i, j) => cells[i * n + j];
+    const occ = c => c.o == null || c.o < 0 || P.objectTypes[c.o]?.occ;
+    const nb = c => [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([a, b]) => [c.i + a, c.j + b])
+      .filter(([a, b]) => a >= 0 && b >= 0 && a < n && b < n).map(([a, b]) => at(a, b)).filter(d => d.r === c.r);
+    const clues = (P.clues || []).map((c, k) => {
+      const o = { ...c, id: k };
+      if ('p' in c) o.P = pIdx(c.p);
+      if ('q' in c) o.Q = pIdx(c.q);
+      if ('room' in c) o.R = rIdx(c.room);
+      if ('obj' in c) o.O = oIdx(c.obj);
+      if ((c.t === 'row' || c.t === 'col') && !(c.k >= 1 && c.k <= n)) errors.push(`Pista ${k + 1}: ${c.t === 'row' ? 'fila' : 'columna'} ${c.k} fuera de rango`);
+      return o;
+    });
+    // conjunto de celdas para pistas unarias
+    for (const c of clues) {
+      if (c.t === 'room') c.S = cells.filter(d => d.r === c.R);
+      if (c.t === 'row') c.S = cells.filter(d => d.i === c.k - 1);
+      if (c.t === 'col') c.S = cells.filter(d => d.j === c.k - 1);
+      if (c.t === 'on') c.S = cells.filter(d => d.o === c.O);
+      if (c.t === 'beside') c.S = cells.filter(d => nb(d).some(e => e.o === c.O));
+    }
+    return { P, n, N, V: P.victim, cells, at, occ, nb, clues, errors, R: P.rooms.length };
+  }
+
+  // ---------- Modelo PLE ----------
+  function buildLP(W, cuts = []) {
+    const { n, N, V, cells, occ, nb, clues, R } = W;
+    const X = (p, c) => `x_${p}_${c.i + 1}_${c.j + 1}`;
+    const free = cells.filter(occ);
+    const inRoom = (p, r) => free.filter(c => c.r === r).map(c => X(p, c));
+    const sum = (arr, coef = 1) => arr.length ? arr.map(v => (coef === 1 ? '+ ' : coef === -1 ? '- ' : (coef > 0 ? '+ ' : '- ') + Math.abs(coef) + ' ') + v).join(' ').replace(/^\+ /, '') : '0 ' + X(0, free[0]);
+    const L = [], cmt = [];
+    const add = (name, expr, rhs) => L.push(` ${name}: ${expr} ${rhs}`);
+    const lin = terms => terms.filter(t => t[0] !== 0).map(([a, v], idx) => `${a < 0 ? '-' : idx ? '+' : ''} ${Math.abs(a) === 1 ? '' : Math.abs(a) + ' '}${v}`).join(' ').trim();
+    // 1. cada persona en exactamente una celda ocupable
+    for (let p = 0; p < N; p++) add(`una_celda_${p}`, sum(free.map(c => X(p, c))), '= 1');
+    // 2. una persona por fila y por columna
+    for (let i = 0; i < n; i++) add(`fila_${i + 1}`, sum(free.filter(c => c.i === i).flatMap(c => [...Array(N).keys()].map(p => X(p, c)))), '= 1');
+    for (let j = 0; j < n; j++) add(`col_${j + 1}`, sum(free.filter(c => c.j === j).flatMap(c => [...Array(N).keys()].map(p => X(p, c)))), '= 1');
+    // 3. regla del asesinato: en la habitación de la víctima hay exactamente otra persona
+    for (let r = 0; r < R; r++) {
+      const others = [...Array(N).keys()].filter(p => p !== V).flatMap(p => inRoom(p, r));
+      const v = inRoom(V, r); if (!v.length) continue;
+      const big = N;
+      add(`victima_max_${r}`, lin([...others.map(x => [1, x]), ...v.map(x => [big, x])]), `<= ${big + 1}`);
+      add(`victima_min_${r}`, lin([...others.map(x => [1, x]), ...v.map(x => [-1, x])]), '>= 0');
+    }
+    // 4. pistas
+    const rowT = (p, s = 1) => free.filter(c => c.i > 0).map(c => [s * (c.i + 1), X(p, c)]);
+    const rowFull = (p, s = 1) => free.map(c => [s * (c.i + 1), X(p, c)]);
+    const colFull = (p, s = 1) => free.map(c => [s * (c.j + 1), X(p, c)]);
+    for (const c of clues) {
+      const tag = `pista_${c.id + 1}`;
+      if (c.S) {
+        const vs = c.S.filter(occ).map(d => X(c.P, d));
+        if (!vs.length) { if (!c.neg) add(tag, '0 ' + X(c.P, free[0]), '= 1'); continue; }
+        add(tag, sum(vs), c.neg ? '= 0' : '= 1');
+      } else if (c.t === 'sameRoom') {
+        for (let r = 0; r < R; r++) {
+          const a = inRoom(c.P, r), b = inRoom(c.Q, r); if (!a.length && !b.length) continue;
+          if (c.neg) add(`${tag}_${r}`, lin([...a.map(x => [1, x]), ...b.map(x => [1, x])]), '<= 1');
+          else add(`${tag}_${r}`, lin([...a.map(x => [1, x]), ...b.map(x => [-1, x])]), '= 0');
+        }
+      } else if (c.t === 'alone' || c.t === 'aloneWith') {
+        const ex = c.t === 'alone' ? [c.P] : [c.P, c.Q];
+        if (c.t === 'aloneWith') for (let r = 0; r < R; r++) {
+          const a = inRoom(c.P, r), b = inRoom(c.Q, r); if (!a.length && !b.length) continue;
+          add(`${tag}_juntos_${r}`, lin([...a.map(x => [1, x]), ...b.map(x => [-1, x])]), '= 0');
+        }
+        for (let r = 0; r < R; r++) {
+          const a = inRoom(c.P, r); if (!a.length) continue;
+          const others = [...Array(N).keys()].filter(p => !ex.includes(p)).flatMap(p => inRoom(p, r));
+          if (!others.length) continue;
+          add(`${tag}_solo_${r}`, lin([...others.map(x => [1, x]), ...a.map(x => [N, x])]), `<= ${N}`);
+        }
+      } else if (c.t === 'rowDiff' || c.t === 'colDiff') {
+        const f = c.t === 'rowDiff' ? rowFull : colFull;
+        add(tag, lin([...f(c.P), ...f(c.Q, -1)]), `= ${c.d}`);
+      } else if (c.t === 'rowLess' || c.t === 'colLess') {
+        const f = c.t === 'rowLess' ? rowFull : colFull;
+        const [a, b] = c.neg ? [c.Q, c.P] : [c.P, c.Q];
+        add(tag, lin([...f(a), ...f(b, -1)]), '<= -1');
+      } else if (c.t === 'adjacent') {
+        for (const d of free) {
+          const near = nb(d).filter(occ).map(e => X(c.Q, e));
+          if (c.neg) near.forEach((y, h) => add(`${tag}_${d.i + 1}_${d.j + 1}_${h}`, `${X(c.P, d)} + ${y}`, '<= 1'));
+          else add(`${tag}_${d.i + 1}_${d.j + 1}`, lin([[1, X(c.P, d)], ...near.map(y => [-1, y])]), '<= 0');
+        }
+      } else if (c.t === 'roomCount') {
+        add(tag, sum([...Array(N).keys()].flatMap(p => inRoom(p, c.R))), `= ${c.count}`);
+      }
+    }
+    // 5. cortes de unicidad
+    cuts.forEach((sol, h) => add(`corte_unicidad_${h + 1}`, sum(sol.map((c, p) => X(p, c))), `<= ${N - 1}`));
+    const vars = [];
+    for (let p = 0; p < N; p++) for (const c of free) vars.push(X(p, c));
+    return `\\ Modelo PLE del Murdoku (generado)\n\\ x_p_i_j = 1 si la persona p está en la fila i, columna j\nMinimize\n obj: 0 ${vars[0]}\nSubject To\n${L.join('\n')}\nBinary\n ${vars.join('\n ')}\nEnd\n`;
+  }
+
+  function parseSol(W, res) {
+    const sol = Array(W.N);
+    for (const [name, v] of Object.entries(res.Columns || {})) {
+      if (v.Primal > 0.5) { const [, p, i, j] = name.split('_').map(Number); sol[p] = W.at(i - 1, j - 1); }
+    }
+    return sol;
+  }
+
+  // ---------- Evaluación de pistas (verificación y CP) ----------
+  function check(W, c, pos) {
+    const a = pos[c.P], b = pos[c.Q];
+    const roomPeople = r => pos.filter((x, p) => x && x.r === r).length;
+    let ok;
+    switch (c.t) {
+      case 'room': case 'row': case 'col': case 'on': case 'beside': ok = c.S.includes(a); break;
+      case 'sameRoom': ok = a.r === b.r; break;
+      case 'alone': ok = roomPeople(a.r) === 1; return ok;
+      case 'aloneWith': return a.r === b.r && roomPeople(a.r) === 2;
+      case 'rowDiff': return a.i - b.i === c.d;
+      case 'colDiff': return a.j - b.j === c.d;
+      case 'rowLess': ok = a.i < b.i; break;
+      case 'colLess': ok = a.j < b.j; break;
+      case 'adjacent': ok = W.nb(a).includes(b); break;
+      case 'roomCount': return pos.filter(x => x && x.r === c.R).length === (c.count);
+      default: return true;
+    }
+    return c.neg ? !ok : ok;
+  }
+  const needs = c => c.t === 'roomCount' || c.t === 'alone' || c.t === 'aloneWith' ? 'all' : ('Q' in c ? [c.P, c.Q] : [c.P]);
+  function victimOk(W, pos) {
+    const v = pos[W.V]; return pos.filter(x => x.r === v.r).length === 2;
+  }
+  function verify(W, pos) { return W.clues.every(c => check(W, c, pos)) && victimOk(W, pos); }
+
+  // CP: búsqueda en profundidad con dominios por persona y comprobación hacia delante
+  function solveCP(W, limit = 2, maxNodes = 3e6) {
+    const { N, cells, occ, clues } = W;
+    const dom = [...Array(N).keys()].map(p => cells.filter(occ).filter(c => clues.every(k => !k.S || k.P !== p || (k.neg ? !k.S.includes(c) : k.S.includes(c)))));
+    const order = [...Array(N).keys()].sort((a, b) => dom[a].length - dom[b].length);
+    const pos = Array(N), rowU = Array(W.n).fill(false), colU = Array(W.n).fill(false), sols = [];
+    let nodes = 0;
+    const partial = clues.filter(c => needs(c) !== 'all');
+    const rec = d => {
+      if (sols.length >= limit || ++nodes > maxNodes) return;
+      if (d === N) { if (verify(W, pos)) sols.push(pos.slice()); return; }
+      const p = order[d];
+      for (const c of dom[p]) {
+        if (rowU[c.i] || colU[c.j]) continue;
+        pos[p] = c; rowU[c.i] = colU[c.j] = true;
+        if (partial.every(k => needs(k).some(x => pos[x] == null) || check(W, k, pos))) rec(d + 1);
+        rowU[c.i] = colU[c.j] = false; pos[p] = undefined;
+      }
+    };
+    rec(0);
+    return { sols, nodes, complete: nodes <= maxNodes };
+  }
+
+  // ---------- Texto legible de una pista ----------
+  function describe(c) {
+    const no = c.neg ? 'no ' : '';
+    switch (c.t) {
+      case 'room': return `${c.p} ${no}está en ${c.room}`;
+      case 'row': return `${c.p} ${no}está en la fila ${c.k}`;
+      case 'col': return `${c.p} ${no}está en la columna ${c.k}`;
+      case 'on': return `${c.p} ${no}está sobre ${c.obj}`;
+      case 'beside': return `${c.p} ${no}está junto a ${c.obj}`;
+      case 'sameRoom': return `${c.p} ${c.neg ? 'no está en la misma habitación que' : 'está en la misma habitación que'} ${c.q}`;
+      case 'alone': return `${c.p} está solo/a en su habitación`;
+      case 'aloneWith': return `${c.p} está a solas con ${c.q}`;
+      case 'rowDiff': return c.d === 0 ? `${c.p} en la misma fila que ${c.q}` : `${c.p} está ${Math.abs(c.d)} fila(s) ${c.d < 0 ? 'al norte' : 'al sur'} de ${c.q}`;
+      case 'colDiff': return `${c.p} está ${Math.abs(c.d)} columna(s) ${c.d < 0 ? 'al oeste' : 'al este'} de ${c.q}`;
+      case 'rowLess': return `${c.p} está ${c.neg ? 'al sur' : 'al norte'} de ${c.q}`;
+      case 'colLess': return `${c.p} está ${c.neg ? 'al este' : 'al oeste'} de ${c.q}`;
+      case 'adjacent': return `${c.p} ${no}está al lado de ${c.q}`;
+      case 'roomCount': return `En ${c.room} hay ${c.count} persona(s)`;
+      default: return JSON.stringify(c);
+    }
+  }
+  return { prepare, buildLP, parseSol, solveCP, verify, describe, norm };
+})();
+if (typeof module !== 'undefined') module.exports = Core;

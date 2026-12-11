@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Murdoku solver</title>
+<meta name="claude:search" content="Aplicación web para resolver puzzles Murdoku (sudoku de misterio y asesinato). Se dibuja el tablero con habitaciones y objetos, se escriben las pistas en lenguaje natural, que se traducen a restricciones, y el puzzle se resuelve como modelo de programación lineal entera o por programación con restricciones, comprobando si la solución es única. Tablero de colores con fichas de sospechosos y la víctima.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f6f2,#131313);--ink:light-dark(#151515,#ecebe6);--mute:light-dark(#5d5b55,#a9a69e);--line:light-dark(#d9d6cd,#34332f);--panel:light-dark(#ffffff,#1d1d1c);--red:#d7263d;--tape:#f2c230}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--panel);cursor:pointer;font-weight:500}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+input,select,textarea{font-size:16px;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 10px;min-height:44px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--ink);color:var(--bg);border-bottom:10px solid var(--tape);position:relative}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;background:repeating-linear-gradient(135deg,transparent 0 14px,#151515 14px 26px)}
+.top .in{max-width:1240px;margin:auto;padding:22px 20px 20px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between}
+.top h1{font-family:"Special Elite",serif;font-weight:400;font-size:clamp(32px,5vw,48px)}
+.top p{margin:6px 0 0;color:light-dark(#cfccc4,#4a4843);max-width:56ch}
+.steps{display:flex;gap:6px;flex-wrap:wrap}
+.steps button{background:transparent;color:inherit;border-color:light-dark(#555,#bbb)}
+.steps button[aria-selected=true]{background:var(--tape);border-color:var(--tape);color:#151515}
+</style>
+<header class="top"><div class="in">
+  <div><h1>Murdoku solver</h1><p>Dibuja la escena, escribe las pistas y deja que un modelo de programación entera encuentre al asesino.</p></div>
+  <nav class="steps" role="tablist">
+    <button role="tab" data-tab="board" aria-selected="true">1 · Tablero</button>
+    <button role="tab" data-tab="clues" aria-selected="false">2 · Pistas</button>
+    <button role="tab" data-tab="solve" aria-selected="false">3 · Resolver</button>
+  </nav>
+</div></header>
+
+<style>
+main{max-width:1240px;margin:auto;padding:34px 20px 60px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:sticky;top:16px}
+@media(max-width:860px){.stage{position:static}}
+.board{display:grid;width:100%;aspect-ratio:1;border:3px solid var(--ink);border-radius:6px;overflow:hidden;user-select:none;touch-action:none;background:var(--ink)}
+.cell{position:relative;display:grid;place-items:center;color:#1b1b1b;cursor:pointer}
+.cell svg{width:58%;height:58%;opacity:.85}
+.cell.block{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.13) 0 3px,transparent 3px 8px)}
+.coord{font-size:13px;color:var(--mute);display:grid;text-align:center}
+.tok{position:absolute;inset:12%;border-radius:50%;display:grid;place-items:center;background:#151515;color:#fff;font-weight:600;font-size:clamp(11px,2.2vw,17px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.tok.vic{background:#fff;color:var(--red);border:3px solid var(--red)}
+.tok.mur{background:var(--red);color:#fff}
+.verdict{margin-top:16px;padding:14px 16px;border-left:6px solid var(--red);background:var(--panel);font-size:18px}
+.verdict b{color:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.2)}
+</style>
+<main>
+<section class="stage" aria-label="Tablero">
+  <div id="board" class="board"></div>
+  <div id="legend" class="legend"></div>
+  <div id="verdict" class="verdict" hidden></div>
+</section>
+
+<style>
+.panel h2{font-size:28px;margin-bottom:6px}
+.panel .lead{color:var(--mute);margin:0 0 18px}
+.group{border-top:1px solid var(--line);padding:18px 0}
+.group h3{font-size:17px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.list{display:grid;gap:6px}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:4px;border-radius:10px;border:2px solid transparent}
+.item.sel{border-color:var(--ink);background:var(--panel)}
+.sw{width:44px;height:44px;border-radius:8px;border:1.5px solid var(--line);display:grid;place-items:center;cursor:pointer;color:#1b1b1b;padding:0}
+.sw svg{width:26px;height:26px}
+.x{min-height:44px;width:44px;padding:0;border-color:var(--line);font-size:20px;line-height:1}
+.mini{font-size:14px;color:var(--mute)}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:14px;white-space:nowrap}
+.chk input{min-height:auto;width:18px;height:18px}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:42px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.warn{color:var(--red);font-size:14px;margin:8px 0 0}
+textarea{width:100%;min-height:150px;resize:vertical;line-height:1.5}
+.clue{display:grid;grid-template-columns:28px minmax(0,1fr) 44px;gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.clue .n{font-weight:600;color:var(--red);padding-top:2px}
+.clue .src{font-size:14px;color:var(--mute)}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+.stat div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:22px}
+.stat span{font-size:13px;color:var(--mute)}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;max-height:380px}
+details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
+.msg{padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);margin-top:12px}
+.msg.bad{border-color:var(--red)}
+.msg.good{border-color:#2f8f5b}
+</style>
+<section class="panel">
+
+  <!-- TABLERO -->
+  <div data-pane="board">
+    <h2>Escena del crimen</h2>
+    <p class="lead">Elige un pincel y pinta sobre la cuadrícula: primero las habitaciones, después los objetos. Las celdas rayadas no se pueden ocupar.</p>
+    <div class="group">
+      <div class="row">
+        <label for="size">Tamaño</label>
+        <select id="size"></select>
+        <div class="seg" role="group" aria-label="Pincel">
+          <button id="mRoom" aria-pressed="true">Habitaciones</button>
+          <button id="mObj" aria-pressed="false">Objetos</button>
+        </div>
+      </div>
+    </div>
+    <div class="group" id="gRooms">
+      <h3>Habitaciones <button id="addRoom">+ Añadir</button></h3>
+      <div id="rooms" class="list"></div>
+    </div>
+    <div class="group" id="gObjs">
+      <h3>Objetos <button id="addObj">+ Añadir</button></h3>
+      <p class="mini" style="margin:0 0 8px">Con el pincel de objetos, pulsa una celda para colocar el objeto elegido; vuelve a pulsarla para quitarlo.</p>
+      <div id="objs" class="list"></div>
+    </div>
+    <div class="group">
+      <h3>Personas <button id="fitPeople">Ajustar al tamaño</button></h3>
+      <p class="mini" style="margin:0 0 8px">Tantas como filas. Marca a la víctima.</p>
+      <div id="people" class="list"></div>
+      <p id="peopleWarn" class="warn" hidden></p>
+    </div>
+    <div class="group">
+      <h3>Archivo</h3>
+      <div class="row">
+        <button id="loadSample">Cargar ejemplo</button>
+        <button id="blank">Tablero vacío</button>
+        <button id="copyJson">Copiar JSON</button>
+        <label class="mini" for="file">Subir un murdoku (.json)</label>
+        <input id="file" type="file" accept=".json,application/json">
+      </div>
+      <details style="margin-top:10px"><summary>Editar el JSON a mano</summary>
+        <textarea id="json" spellcheck="false" style="font:13px/1.45 ui-monospace,monospace;min-height:200px"></textarea>
+        <div class="row" style="margin-top:8px"><button id="applyJson">Aplicar JSON</button><span id="jsonMsg" class="mini"></span></div>
+      </details>
+    </div>
+  </div>
+
+  <!-- PISTAS -->
+  <div data-pane="clues" hidden>
+    <h2>Pistas</h2>
+    <p class="lead">Escríbelas como vienen en el puzzle, una por línea. Claude las traduce a restricciones que puedes revisar antes de resolver.</p>
+    <textarea id="clueText" placeholder="Ana estaba sobre una alfombra.&#10;Bruno estaba exactamente una fila al norte de Carla."></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="interpret" class="pri">Interpretar pistas</button>
+      <span id="intMsg" class="mini"></span>
+    </div>
+    <details id="keyBox" hidden style="margin-top:10px"><summary>Clave de la API de Anthropic (para interpretar pistas fuera de Claude)</summary>
+      <div class="row"><input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…" style="flex:1 1 220px"><button id="forgetKey">Olvidar</button></div>
+      <p class="mini">Se guarda solo en este navegador y se envía directamente a api.anthropic.com. No la uses en ordenadores compartidos.</p>
+    </details>
+    <div class="group" style="margin-top:18px">
+      <h3>Restricciones <span class="mini" id="clueCount"></span></h3>
+      <div id="clueList"></div>
+      <p class="mini">Filas numeradas de arriba (norte) a abajo; columnas de izquierda (oeste) a derecha. «Junto a» significa celda contigua en horizontal o vertical dentro de la misma habitación.</p>
+      <details><summary>Editar restricciones en JSON</summary>
+        <textarea id="clueJson" spellcheck="false" style="font:13px/1.45 ui-monospace,monospace;min-height:200px"></textarea>
+        <div class="row" style="margin-top:8px"><button id="applyClues">Aplicar</button><span id="clueJsonMsg" class="mini"></span></div>
+        <p class="mini">Tipos: room, row, col, on, beside (persona p), sameRoom, adjacent, rowLess, colLess (p y q; admiten "neg": true), rowDiff/colDiff (p, q, d = fila(p) − fila(q)), alone (p), aloneWith (p, q), roomCount (room, count).</p>
+      </details>
+    </div>
+  </div>
+
+  <!-- RESOLVER -->
+  <div data-pane="solve" hidden>
+    <h2>Resolver</h2>
+    <p class="lead">Variables binarias x<sub>p,i,j</sub> = 1 si la persona p ocupa la celda (i, j). Reglas: una celda por persona, una persona por fila y por columna, celdas bloqueadas vacías y exactamente otra persona en la habitación de la víctima.</p>
+    <div class="row">
+      <div class="seg" role="group" aria-label="Motor">
+        <button id="eLP" aria-pressed="true">PLE · HiGHS</button>
+        <button id="eCP" aria-pressed="false">CP · búsqueda</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="uniq" checked> Comprobar unicidad</label>
+    </div>
+    <div class="row" style="margin-top:12px"><button id="go" class="pri">Resolver</button><span id="engineMsg" class="mini"></span></div>
+    <div id="result"></div>
+    <details id="lpBox" hidden style="margin-top:14px"><summary>Ver modelo PLE (formato LP)</summary>
+      <div class="row" style="margin:6px 0"><button id="copyLP">Copiar modelo</button><span class="mini" id="lpInfo"></span></div>
+      <pre id="lp"></pre>
+    </details>
+  </div>
+</section>
+</main>
+
+<script src="core.js"></script>
+<script>
+{
+const SAMPLE = {"n":6,"rooms":[{"name":"Salón","color":"#f4c95d"},{"name":"Cocina","color":"#8fd1b4"},{"name":"Dormitorio","color":"#b9a7e8"},{"name":"Baño","color":"#8cc6ef"},{"name":"Jardín","color":"#a8d672"}],"objectTypes":[{"name":"Silla","occ":true,"icon":"chair"},{"name":"Alfombra","occ":true,"icon":"rug"},{"name":"Cama","occ":true,"icon":"bed"},{"name":"Mesa","occ":false,"icon":"table"},{"name":"Planta","occ":false,"icon":"plant"},{"name":"Estantería","occ":false,"icon":"shelf"}],"cellRoom":[[0,0,0,1,1,1],[0,0,0,1,1,1],[2,2,3,3,1,1],[2,2,3,3,4,4],[2,2,4,4,4,4],[2,2,4,4,4,4]],"cellObj":[[null,1,1,3,null,null],[5,null,null,3,null,null],[5,null,null,null,null,0],[null,null,null,null,0,null],[null,2,null,null,4,null],[null,2,null,null,null,null]],"people":[{"name":"Ana"},{"name":"Bruno"},{"name":"Carla"},{"name":"Diego"},{"name":"Elena"},{"name":"Víctor"}],"victim":5,"clues":[{"t":"on","p":"Ana","obj":"Alfombra","src":"Ana estaba de pie sobre una alfombra."},{"t":"beside","p":"Bruno","obj":"Mesa","src":"Bruno estaba junto a una mesa."},{"t":"room","p":"Carla","room":"Baño","src":"Carla estaba en el baño."},{"t":"on","p":"Diego","obj":"Cama","src":"Diego estaba tumbado en una cama."},{"t":"beside","p":"Elena","obj":"Planta","src":"Elena estaba junto a una planta."}],"clueText":"Ana estaba de pie sobre una alfombra.\nBruno estaba junto a una mesa.\nCarla estaba en el baño.\nDiego estaba tumbado en una cama.\nElena estaba junto a una planta."}
+;
+const ICONS = {
+  chair:'<path d="M7 3v9h10V3M6 12h12v3H6zM7 15v6M17 15v6"/>',
+  rug:'<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M7 8h10v8H7zM2 7h2M2 12h2M2 17h2M20 7h2M20 12h2M20 17h2"/>',
+  bed:'<path d="M3 19V7M3 14h18v5M21 14v-2a2 2 0 0 0-2-2h-8v4M6 13a2 2 0 1 0 0-.1"/>',
+  table:'<path d="M3 9h18M5 9v11M19 9v11M3 9l2-3h14l2 3"/>',
+  plant:'<path d="M8 14h8l-1 7H9zM12 14V8M12 8c-3 0-5-2-5-5 3 0 5 2 5 5M12 11c1-3 4-4 6-3-1 3-4 4-6 3"/>',
+  shelf:'<rect x="5" y="3" width="14" height="18"/><path d="M5 9h14M5 15h14M8 6v3M11 12v3M9 18v3"/>',
+  tv:'<rect x="3" y="5" width="18" height="12" rx="1"/><path d="M8 21h8M12 17v4"/>',
+  car:'<path d="M3 16v-4l2-5h14l2 5v4zM3 16v3h3v-3M18 16v3h3v-3"/><circle cx="7" cy="13" r="1"/><circle cx="17" cy="13" r="1"/>',
+  water:'<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',
+  box:'<rect x="4" y="4" width="16" height="16" rx="2"/>'
+};
+const ICON_ES = {chair:'silla',rug:'alfombra',bed:'cama',table:'mesa',plant:'planta',shelf:'estantería',tv:'tele',car:'coche',water:'charco',box:'genérico'};
+const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]||ICONS.box}</svg>`;
+const PALETTE = ['#f4c95d','#8fd1b4','#b9a7e8','#8cc6ef','#a8d672','#f2a07b','#e9a3c9','#c7c2b4','#7fd3d8','#f7e37a'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+
+let P, mode = 'room', selRoom = 0, selObj = 0, engine = 'lp', result = null, shown = 0;
+try { P = JSON.parse(localStorage.getItem('murdoku-v1')) } catch (e) {}
+if (!P || !P.n) P = clone(SAMPLE);
+const save = () => { try { localStorage.setItem('murdoku-v1', JSON.stringify(P)) } catch (e) {} };
+const dirty = () => { result = null; save(); renderAll(); };
+
+// ---------- pestañas ----------
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab);
+  if (b.dataset.tab === 'board') $('json').value = JSON.stringify(P, null, 1);
+});
+
+// ---------- tablero ----------
+function initials(name, all) {
+  const w = name.trim().split(/\s+/); let s = (w.length > 1 ? w[0][0] + w[1][0] : name.slice(0, 2));
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function renderBoard() {
+  const n = P.n, b = $('board');
+  b.style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`;
+  const sol = result && result.sols && result.sols[shown];
+  const who = {};
+  if (sol) sol.forEach((c, p) => who[c.i + ',' + c.j] = p);
+  const mur = sol ? murderer(sol) : -1;
+  let h = '';
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const r = P.cellRoom[i][j], o = P.cellObj[i][j], ot = o != null ? P.objectTypes[o] : null;
+    const th = (di, dj) => { const a = i + di, c = j + dj; return a < 0 || c < 0 || a >= n || c >= n || P.cellRoom[a][c] !== r; };
+    const sd = [th(-1,0), th(0,1), th(1,0), th(0,-1)];
+    const st = `background-color:${esc(P.rooms[r]?.color || '#ccc')};border-style:solid;border-width:${sd.map(t => t ? '1.5px' : '.5px').join(' ')};border-color:${sd.map(t => t ? '#151515' : 'rgba(0,0,0,.22)').join(' ')}`;
+    const p = who[i + ',' + j];
+    let tok = '';
+    if (p != null) tok = `<span class="tok ${p === P.victim ? 'vic' : p === mur ? 'mur' : ''}" title="${esc(P.people[p].name)}">${esc(initials(P.people[p].name))}</span>`;
+    h += `<div class="cell${ot && !ot.occ ? ' block' : ''}" data-i="${i}" data-j="${j}" style="${st}" title="Fila ${i + 1}, columna ${j + 1}${ot ? ' · ' + esc(ot.name) : ''}">${ot ? svg(ot.icon) : ''}${tok}</div>`;
+  }
+  b.innerHTML = h;
+  $('legend').innerHTML = P.rooms.map(r => `<span><i style="background:${esc(r.color)}"></i>${esc(r.name)}</span>`).join('') +
+    (sol ? P.people.map((q, k) => `<span><b>${esc(initials(q.name))}</b> ${esc(q.name)}</span>`).join('') : '');
+  const v = $('verdict');
+  if (sol) { v.hidden = false; v.innerHTML = `<b>${esc(P.people[mur]?.name)}</b> es quien estaba a solas con ${esc(P.people[P.victim].name)}: el asesino.`; }
+  else v.hidden = true;
+}
+function murderer(sol) { const v = sol[P.victim]; return sol.findIndex((c, p) => p !== P.victim && c.r === v.r); }
+
+let painting = false;
+const paint = el => {
+  if (!el || !el.dataset.i) return;
+  const i = +el.dataset.i, j = +el.dataset.j;
+  if (mode === 'room') { if (P.cellRoom[i][j] === selRoom) return; P.cellRoom[i][j] = selRoom; }
+  else P.cellObj[i][j] = P.cellObj[i][j] === selObj ? null : selObj;
+  result = null; save(); renderBoard();
+};
+$('board').addEventListener('pointerdown', e => { painting = mode === 'room'; paint(e.target.closest('.cell')); });
+$('board').addEventListener('pointermove', e => { if (painting) paint(document.elementFromPoint(e.clientX, e.clientY)?.closest('.cell')); });
+addEventListener('pointerup', () => { if (painting) { painting = false; renderSide(); } });
+
+// ---------- panel tablero ----------
+$('size').innerHTML = [4,5,6,7,8,9,10].map(k => `<option value="${k}">${k} × ${k}</option>`).join('');
+$('size').onchange = e => {
+  const m = +e.target.value, old = P;
+  P.cellRoom = [...Array(m)].map((_, i) => [...Array(m)].map((_, j) => old.cellRoom[i]?.[j] ?? 0));
+  P.cellObj = [...Array(m)].map((_, i) => [...Array(m)].map((_, j) => old.cellObj[i]?.[j] ?? null));
+  P.n = m; dirty();
+};
+const setMode = m => { mode = m; $('mRoom').setAttribute('aria-pressed', m === 'room'); $('mObj').setAttribute('aria-pressed', m === 'obj'); renderSide(); };
+$('mRoom').onclick = () => setMode('room'); $('mObj').onclick = () => setMode('obj');
+
+function renderSide() {
+  $('size').value = P.n;
+  $('rooms').innerHTML = P.rooms.map((r, k) => `<div class="item ${mode === 'room' && k === selRoom ? 'sel' : ''}">
+    <button class="sw" data-selroom="${k}" style="background:${esc(r.color)}" aria-label="Pintar ${esc(r.name)}"></button>
+    <input value="${esc(r.name)}" data-rname="${k}" aria-label="Nombre de la habitación">
+    <input type="color" value="${esc(r.color)}" data-rcol="${k}" aria-label="Color" style="width:44px;padding:2px">
+    <button class="x" data-delroom="${k}" aria-label="Eliminar" ${P.rooms.length < 2 ? 'disabled' : ''}>×</button></div>`).join('');
+  $('objs').innerHTML = P.objectTypes.map((o, k) => `<div class="item ${mode === 'obj' && k === selObj ? 'sel' : ''}">
+    <button class="sw" data-selobj="${k}" style="${o.occ ? '' : 'background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.13) 0 3px,transparent 3px 8px);'}background-color:#eceae4" aria-label="Colocar ${esc(o.name)}">${svg(o.icon)}</button>
+    <span class="row" style="gap:6px"><input value="${esc(o.name)}" data-oname="${k}" aria-label="Nombre del objeto" style="flex:1 1 90px">
+    <select data-oicon="${k}" aria-label="Icono">${Object.keys(ICONS).map(x => `<option value="${x}" ${x === o.icon ? 'selected' : ''}>${ICON_ES[x]}</option>`).join('')}</select></span>
+    <label class="chk"><input type="checkbox" data-oocc="${k}" ${o.occ ? 'checked' : ''}> se pisa</label>
+    <button class="x" data-delobj="${k}" aria-label="Eliminar">×</button></div>`).join('');
+  $('people').innerHTML = P.people.map((p, k) => `<div class="item" style="grid-template-columns:44px minmax(0,1fr) auto 44px">
+    <span class="sw" style="background:#151515;color:#fff;font-weight:600;cursor:default">${esc(initials(p.name))}</span>
+    <input value="${esc(p.name)}" data-pname="${k}" aria-label="Nombre">
+    <label class="chk"><input type="radio" name="vic" data-vic="${k}" ${k === P.victim ? 'checked' : ''}> víctima</label>
+    <button class="x" data-delp="${k}" aria-label="Eliminar">×</button></div>`).join('');
+  const w = $('peopleWarn');
+  w.hidden = P.people.length === P.n;
+  w.textContent = `Hay ${P.people.length} personas y ${P.n} filas: tienen que coincidir.`;
+}
+document.querySelector('.panel').addEventListener('click', e => {
+  const d = e.target.closest('[data-selroom],[data-delroom],[data-selobj],[data-delobj],[data-delp]')?.dataset; if (!d) return;
+  if (d.selroom) { selRoom = +d.selroom; setMode('room'); }
+  if (d.selobj) { selObj = +d.selobj; setMode('obj'); }
+  if (d.delroom) { const k = +d.delroom; P.rooms.splice(k, 1); P.cellRoom = P.cellRoom.map(r => r.map(x => x === k ? 0 : x > k ? x - 1 : x)); selRoom = 0; dirty(); }
+  if (d.delobj) { const k = +d.delobj; P.objectTypes.splice(k, 1); P.cellObj = P.cellObj.map(r => r.map(x => x === k ? null : x != null && x > k ? x - 1 : x)); selObj = 0; dirty(); }
+  if (d.delp) { const k = +d.delp; P.people.splice(k, 1); if (P.victim >= P.people.length || P.victim === k) P.victim = 0; else if (P.victim > k) P.victim--; dirty(); }
+});
+document.querySelector('.panel').addEventListener('change', e => {
+  const d = e.target.dataset;
+  if (d.rname) P.rooms[+d.rname].name = e.target.value.trim() || 'Habitación';
+  else if (d.rcol) P.rooms[+d.rcol].color = e.target.value;
+  else if (d.oname) P.objectTypes[+d.oname].name = e.target.value.trim() || 'Objeto';
+  else if (d.oicon) P.objectTypes[+d.oicon].icon = e.target.value;
+  else if (d.oocc) P.objectTypes[+d.oocc].occ = e.target.checked;
+  else if (d.pname) P.people[+d.pname].name = e.target.value.trim() || 'Persona';
+  else if (d.vic) P.victim = +d.vic;
+  else return;
+  dirty();
+});
+$('addRoom').onclick = () => { P.rooms.push({ name: 'Habitación ' + (P.rooms.length + 1), color: PALETTE[P.rooms.length % PALETTE.length] }); selRoom = P.rooms.length - 1; mode = 'room'; setMode('room'); dirty(); };
+$('addObj').onclick = () => { P.objectTypes.push({ name: 'Objeto ' + (P.objectTypes.length + 1), occ: false, icon: 'box' }); selObj = P.objectTypes.length - 1; setMode('obj'); dirty(); };
+$('fitPeople').onclick = () => {
+  while (P.people.length < P.n) P.people.push({ name: 'Persona ' + (P.people.length + 1) });
+  P.people.length = P.n; if (P.victim >= P.n) P.victim = P.n - 1; dirty();
+};
+$('loadSample').onclick = () => { P = clone(SAMPLE); selRoom = selObj = 0; dirty(); };
+$('blank').onclick = () => {
+  const n = P.n;
+  P = { n, rooms: [{ name: 'Habitación 1', color: PALETTE[0] }], objectTypes: clone(SAMPLE.objectTypes),
+    cellRoom: [...Array(n)].map(() => Array(n).fill(0)), cellObj: [...Array(n)].map(() => Array(n).fill(null)),
+    people: [...Array(n)].map((_, k) => ({ name: 'Persona ' + (k + 1) })), victim: n - 1, clues: [], clueText: '' };
+  selRoom = selObj = 0; dirty();
+};
+const loadJSON = txt => {
+  const o = JSON.parse(txt);
+  if (!o.n || !Array.isArray(o.cellRoom) || !Array.isArray(o.rooms) || !Array.isArray(o.people)) throw new Error('Faltan campos: n, rooms, cellRoom, people…');
+  o.objectTypes ||= []; o.cellObj ||= [...Array(o.n)].map(() => Array(o.n).fill(null)); o.clues ||= []; o.victim ??= 0;
+  P = o; selRoom = selObj = 0; dirty();
+};
+$('applyJson').onclick = () => { try { loadJSON($('json').value); $('jsonMsg').textContent = 'Aplicado.'; } catch (e) { $('jsonMsg').textContent = 'JSON no válido: ' + e.message; } };
+$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { loadJSON(await f.text()); $('jsonMsg').textContent = ''; } catch (err) { alertMsg('No he podido leer el archivo: ' + err.message); } };
+const alertMsg = t => { $('peopleWarn').hidden = false; $('peopleWarn').textContent = t; };
+const copy = async (txt, btn) => { try { await navigator.clipboard.writeText(txt); const o = btn.textContent; btn.textContent = 'Copiado'; setTimeout(() => btn.textContent = o, 1400); } catch (e) { btn.textContent = 'No se pudo copiar'; } };
+$('copyJson').onclick = e => copy(JSON.stringify(P, null, 1), e.target);
+
+// ---------- pistas ----------
+function renderClues() {
+  $('clueText').value = P.clueText || '';
+  $('clueCount').textContent = P.clues.length ? `${P.clues.length}` : '';
+  const W = Core.prepare(P);
+  $('clueList').innerHTML = P.clues.length ? P.clues.map((c, k) => `<div class="clue"><span class="n">${k + 1}</span>
+    <div><div>${esc(Core.describe(c))}</div>${c.src ? `<div class="src">«${esc(c.src)}»</div>` : ''}</div>
+    <button class="x" data-delclue="${k}" aria-label="Eliminar pista">×</button></div>`).join('')
+    : '<p class="mini">Todavía no hay restricciones. Escribe las pistas arriba y pulsa «Interpretar pistas».</p>';
+  $('clueJson').value = JSON.stringify(P.clues, null, 1);
+  const bad = W.errors.filter(x => !/personas pero/.test(x));
+  if (bad.length) $('clueList').insertAdjacentHTML('beforeend', `<p class="warn">${bad.map(esc).join('<br>')}</p>`);
+}
+$('clueList').onclick = e => { const k = e.target.dataset.delclue; if (k != null) { P.clues.splice(+k, 1); dirty(); } };
+$('clueText').oninput = e => { P.clueText = e.target.value; save(); };
+$('applyClues').onclick = () => { try { const c = JSON.parse($('clueJson').value); if (!Array.isArray(c)) throw new Error('debe ser una lista'); P.clues = c; dirty(); $('clueJsonMsg').textContent = 'Aplicado.'; } catch (e) { $('clueJsonMsg').textContent = 'JSON no válido: ' + e.message; } };
+
+let samplerP = null;
+const KEY = 'murdoku-apikey';
+const getKey = () => { try { return localStorage.getItem(KEY) || '' } catch (e) { return '' } };
+$('apiKey').value = getKey();
+$('apiKey').onchange = e => { try { localStorage.setItem(KEY, e.target.value.trim()) } catch (x) {} };
+$('forgetKey').onclick = () => { $('apiKey').value = ''; try { localStorage.removeItem(KEY) } catch (x) {} };
+if (!window.claude?.use) $('keyBox').hidden = false;
+async function viaApi(prompt) {
+  const key = $('apiKey').value.trim();
+  if (!key) throw { message: 'escribe tu clave de la API de Anthropic en el recuadro de abajo' };
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 4000, messages: [{ role: 'user', content: prompt }] }) });
+  const j = await r.json();
+  if (!r.ok) throw { message: j.error?.message || ('error HTTP ' + r.status) };
+  const txt = (j.content || []).map(c => c.text || '').join('');
+  const m = txt.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+  if (!m) throw { message: 'la respuesta no contenía JSON' };
+  return JSON.parse(m[0]);
+}
+const sampler = () => samplerP ||= (async () => {
+  const s = window.claude?.use ? await window.claude.use('sample') : null;
+  if (s) return { json: (p, o) => s.json(p, o) };
+  $('keyBox').hidden = false;
+  return { json: p => viaApi(p) };
+})();
+function promptFor(text) {
+  return `Traduce pistas de un puzzle Murdoku a restricciones JSON. Responde SOLO con JSON: {"clues":[...],"unparsed":["frase no traducible", ...]}.
+
+Datos del puzzle:
+- Cuadrícula ${P.n}×${P.n}. Filas 1..${P.n} de arriba (norte) a abajo (sur); columnas 1..${P.n} de izquierda (oeste) a derecha (este). "Última fila" = ${P.n}.
+- Personas (usa estos nombres exactos): ${P.people.map(p => p.name).join(', ')}. Víctima: ${P.people[P.victim]?.name}.
+- Habitaciones (nombres exactos): ${P.rooms.map(r => r.name).join(', ')}.
+- Tipos de objeto (nombres exactos): ${P.objectTypes.map(o => o.name + (o.occ ? ' (se puede ocupar)' : ' (no se puede ocupar)')).join(', ')}.
+
+Tipos de restricción (añade "src" con la frase original y "neg": true para negar cuando se indique):
+- {"t":"room","p":P,"room":R} P está en la habitación R (neg admitido)
+- {"t":"row","p":P,"k":n} / {"t":"col","p":P,"k":n} P está en esa fila/columna (neg admitido)
+- {"t":"on","p":P,"obj":O} P está sobre/encima de/sentado en/tumbado en un objeto O (neg admitido)
+- {"t":"beside","p":P,"obj":O} P está junto a/al lado de un objeto O (neg admitido)
+- {"t":"sameRoom","p":P,"q":Q} misma habitación (neg: distinta habitación)
+- {"t":"adjacent","p":P,"q":Q} P está en una celda contigua a Q (neg admitido)
+- {"t":"rowLess","p":P,"q":Q} P está más al norte (fila menor) que Q; {"t":"colLess",...} P más al oeste que Q
+- {"t":"rowDiff","p":P,"q":Q,"d":d} fila(P) − fila(Q) = d. "exactamente 2 filas al norte de Q" → d = -2; "al sur" → positivo; "misma fila" → 0
+- {"t":"colDiff","p":P,"q":Q,"d":d} columna(P) − columna(Q) = d. Oeste negativo, este positivo
+- {"t":"alone","p":P} P es la única persona en su habitación
+- {"t":"aloneWith","p":P,"q":Q} P y Q están a solas en la misma habitación
+- {"t":"roomCount","room":R,"count":k} en R hay exactamente k personas ("R estaba vacía" → 0)
+
+Una frase puede producir varias restricciones. Si un objeto o habitación mencionado no existe, elige el más parecido de la lista; si no hay ninguno parecido, pon la frase en "unparsed". No añadas la regla general del asesinato: ya está incluida.
+
+Pistas:
+${text}`;
+}
+$('interpret').onclick = async () => {
+  const text = $('clueText').value.trim(); if (!text) return;
+  const btn = $('interpret'), msg = $('intMsg');
+  const s = await sampler();
+  btn.disabled = true; msg.textContent = 'Interpretando…';
+  try {
+    const out = await s.json(promptFor(text), { modelTier: 'default' });
+    const clues = Array.isArray(out) ? out : out.clues || [];
+    P.clues = clues; P.clueText = text; result = null; save(); renderAll();
+    const un = out.unparsed || [];
+    msg.textContent = `${clues.length} restricciones.` + (un.length ? ` Sin traducir: ${un.join(' · ')}` : ' Revísalas y pasa a Resolver.');
+  } catch (e) {
+    msg.textContent = e.code === 'not_granted' ? 'Sin permiso para consultar a Claude: usa el JSON.' : e.code === 'rate_limited' ? 'Demasiadas consultas; espera un momento.' : 'No se pudo interpretar: ' + (e.message || e);
+  } finally { btn.disabled = false; }
+};
+
+// ---------- resolver ----------
+let highsP = null;
+const CDN = 'https://cdn.jsdelivr.net/npm/highs@1.8.0/build/';
+const loadScript = src => new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => { sc.remove(); ko(new Error('no se pudo cargar ' + src)); }; document.body.appendChild(sc); });
+const loadHighs = () => highsP ||= (async () => {
+  let base = '';
+  try { await loadScript('highs.js'); } catch (e) { base = CDN; await loadScript(CDN + 'highs.js'); }
+  return Module({ locateFile: f => base + f });
+})();
+const setEngine = e => { engine = e; $('eLP').setAttribute('aria-pressed', e === 'lp'); $('eCP').setAttribute('aria-pressed', e === 'cp'); };
+$('eLP').onclick = () => setEngine('lp'); $('eCP').onclick = () => setEngine('cp');
+const fmt = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2) + ' s';
+const where = c => `fila ${c.i + 1}, col. ${c.j + 1}`;
+
+$('go').onclick = async () => {
+  const W = Core.prepare(P), out = $('result');
+  if (W.errors.length) { out.innerHTML = `<div class="msg bad">${W.errors.map(esc).join('<br>')}</div>`; return; }
+  $('go').disabled = true; out.innerHTML = '<div class="msg">Resolviendo…</div>';
+  await new Promise(r => setTimeout(r, 30));
+  const lp = Core.buildLP(W);
+  $('lp').textContent = lp; $('lpBox').hidden = false;
+  const nv = (lp.split('Binary')[1].match(/x_/g) || []).length, nc = (lp.split('Subject To')[1].split('Binary')[0].match(/^ \S+:/gm) || []).length;
+  $('lpInfo').textContent = `${nv} variables binarias · ${nc} restricciones`;
+  const t0 = performance.now();
+  let sols = [], status = '', note = '';
+  try {
+    if (engine === 'lp') {
+      $('engineMsg').textContent = 'Cargando HiGHS…';
+      let h; try { h = await loadHighs(); } catch (e) { highsP = null; throw new Error('No se pudo cargar HiGHS (' + e.message + '). Prueba el motor CP.'); }
+      $('engineMsg').textContent = '';
+      const r = h.solve(lp);
+      status = r.Status;
+      if (r.Status === 'Optimal') {
+        sols.push(Core.parseSol(W, r));
+        if ($('uniq').checked) { const r2 = h.solve(Core.buildLP(W, [sols[0]])); if (r2.Status === 'Optimal') sols.push(Core.parseSol(W, r2)); note = r2.Status === 'Optimal' ? 'otra' : 'unica'; }
+      }
+    } else {
+      const r = Core.solveCP(W, $('uniq').checked ? 2 : 1);
+      sols = r.sols; status = sols.length ? 'Optimal' : (r.complete ? 'Infeasible' : 'Límite');
+      if ($('uniq').checked && sols.length) note = sols.length > 1 ? 'otra' : r.complete ? 'unica' : 'limite';
+      if (!r.complete && !sols.length) status = 'Límite de búsqueda';
+      note += '|' + r.nodes;
+    }
+  } catch (e) { out.innerHTML = `<div class="msg bad">${esc(e.message)}</div>`; $('go').disabled = false; return; }
+  const ms = performance.now() - t0;
+  $('go').disabled = false;
+  const [u, nodes] = note.split('|');
+  result = { sols }; shown = 0;
+  renderBoard();
+  if (!sols.length) {
+    out.innerHTML = `<div class="stat"><div><b>${esc(status === 'Infeasible' ? 'Infactible' : status)}</b><span>estado</span></div><div><b>${fmt(ms)}</b><span>tiempo</span></div></div>
+    <div class="msg bad">Ninguna colocación cumple todas las pistas. Revisa la escena (¿celdas bloqueadas de más?, ¿habitaciones bien pintadas?) y la traducción de las pistas.</div>`;
+    return;
+  }
+  const mk = s => P.people.map((p, k) => `<tr><td>${esc(p.name)}${k === P.victim ? ' (víctima)' : ''}</td><td>${esc(P.rooms[s[k].r]?.name)}</td><td>${where(s[k])}</td></tr>`).join('');
+  const uniqTxt = u === 'unica' ? 'Única' : u === 'otra' ? 'No' : u === 'limite' ? '¿?' : '—';
+  out.innerHTML = `<div class="stat">
+      <div><b>${esc(P.people[murderer(sols[0])]?.name)}</b><span>asesino</span></div>
+      <div><b>${fmt(ms)}</b><span>tiempo${engine === 'cp' ? ' · ' + nodes + ' nodos' : ''}</span></div>
+      <div><b>${uniqTxt}</b><span>solución única</span></div></div>
+    ${u === 'unica' ? `<div class="msg good">${engine === 'lp' ? 'Al añadir el corte Σ x<sub>p,c*(p)</sub> ≤ ' + (P.n - 1) + ' que excluye esta solución, el modelo es infactible: la solución es única.' : 'La búsqueda exhaustiva no encuentra otra solución: es única.'}</div>` : ''}
+    ${u === 'otra' ? `<div class="msg bad">Existe al menos otra solución: faltan pistas o alguna se ha traducido mal. <button id="flip" style="margin-left:6px">Ver la otra</button></div>` : ''}
+    ${u === 'limite' ? `<div class="msg">La búsqueda alcanzó el límite de nodos antes de confirmar la unicidad; usa el motor PLE.</div>` : ''}
+    <div class="scroll" style="margin-top:12px"><table style="width:100%;border-collapse:collapse" class="sol"><thead><tr><th>Persona</th><th>Habitación</th><th>Posición</th></tr></thead><tbody id="solBody">${mk(sols[0])}</tbody></table></div>`;
+  const fl = $('flip');
+  if (fl) fl.onclick = () => { shown = 1 - shown; fl.textContent = shown ? 'Ver la primera' : 'Ver la otra'; $('solBody').innerHTML = mk(sols[shown]); renderBoard(); };
+};
+$('copyLP').onclick = e => copy($('lp').textContent, e.target);
+
+function renderAll() { renderBoard(); renderSide(); renderClues(); if (!result) { $('result').innerHTML = ''; } }
+renderAll();
+}
+</script>
+<style>
+table.sol th,table.sol td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:15px}
+table.sol th{font-size:13px;color:var(--mute);font-weight:500}
+</style>
+</body>
+</html>

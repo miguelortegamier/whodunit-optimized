@@ -1,0 +1,8 @@
+{
+  "name": "murdoku-solver",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Resolver puzzles Murdoku con programación lineal entera (HiGHS) y programación con restricciones",
+  "scripts": { "test": "node tests/test.js" },
+  "devDependencies": { "highs": "1.8.0" }
+}
