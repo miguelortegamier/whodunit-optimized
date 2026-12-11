@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Under the hood · Whodunit, optimized</title>
+<meta name="claude:search" content="A lab for murder-mystery grid puzzles: draw rooms and furniture, write the clues in plain language, turn them into constraints, and solve the puzzle as a binary integer program with HiGHS or by constraint search, checking whether the solution is unique.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f6f2,#131313);--ink:light-dark(#151515,#ecebe6);--mute:light-dark(#5d5b55,#a9a69e);--line:light-dark(#d9d6cd,#34332f);--panel:light-dark(#ffffff,#1d1d1c);--red:#d7263d;--tape:#f2c230}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--panel);cursor:pointer;font-weight:500}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+input,select,textarea{font-size:16px;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 10px;min-height:44px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--ink);color:var(--bg);border-bottom:10px solid var(--tape);position:relative}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;background:repeating-linear-gradient(135deg,transparent 0 14px,#151515 14px 26px)}
+.top .in{max-width:1240px;margin:auto;padding:22px 20px 20px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between}
+.top h1{font-family:"Special Elite",serif;font-weight:400;font-size:clamp(32px,5vw,48px)}
+.top p{margin:6px 0 0;color:light-dark(#cfccc4,#4a4843);max-width:56ch}
+.steps{display:flex;gap:6px;flex-wrap:wrap}
+.steps button{background:transparent;color:inherit;border-color:light-dark(#555,#bbb)}
+.steps button[aria-selected=true]{background:var(--tape);border-color:var(--tape);color:#151515}
+</style>
+<header class="top"><div class="in">
+  <div><p style="margin:0 0 6px"><a href="index.html" style="color:inherit">← Back to the story</a></p><h1>Under the hood</h1><p>Draw any case, write its clues, and see the integer program that solves it.</p></div>
+  <nav class="steps" role="tablist">
+    <button role="tab" data-tab="board" aria-selected="true">1 · Board</button>
+    <button role="tab" data-tab="clues" aria-selected="false">2 · Clues</button>
+    <button role="tab" data-tab="solve" aria-selected="false">3 · Solve</button>
+  </nav>
+</div></header>
+
+<style>
+main{max-width:1240px;margin:auto;padding:34px 20px 60px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:sticky;top:16px}
+@media(max-width:860px){.stage{position:static}}
+.board{display:grid;width:100%;aspect-ratio:1;border:3px solid var(--ink);border-radius:6px;overflow:hidden;user-select:none;touch-action:none;background:var(--ink)}
+.cell{position:relative;display:grid;place-items:center;color:#1b1b1b;cursor:pointer}
+.cell svg{width:58%;height:58%;opacity:.85}
+.cell.block{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.13) 0 3px,transparent 3px 8px)}
+.coord{font-size:13px;color:var(--mute);display:grid;text-align:center}
+.tok{position:absolute;inset:10%;border-radius:50%;display:grid;place-items:center;background:#151515;color:#fff;font-weight:600;font-size:var(--tf,15px);line-height:1;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.tok.vic{background:#fff;color:var(--red);border:max(1.5px,calc(var(--tf,15px)*.18)) solid var(--red)}
+.tok.mur{background:var(--red);color:#fff}
+.verdict{margin-top:16px;padding:14px 16px;border-left:6px solid var(--red);background:var(--panel);font-size:18px}
+.verdict b{color:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.2)}
+</style>
+<main>
+<section class="stage" aria-label="Board">
+  <div id="board" class="board"></div>
+  <div id="legend" class="legend"></div>
+  <div id="verdict" class="verdict" hidden></div>
+</section>
+
+<style>
+.panel h2{font-size:28px;margin-bottom:6px}
+.panel .lead{color:var(--mute);margin:0 0 18px}
+.group{border-top:1px solid var(--line);padding:18px 0}
+.group h3{font-size:17px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.list{display:grid;gap:6px}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:4px;border-radius:10px;border:2px solid transparent}
+.item.sel{border-color:var(--ink);background:var(--panel)}
+.sw{width:44px;height:44px;border-radius:8px;border:1.5px solid var(--line);display:grid;place-items:center;cursor:pointer;color:#1b1b1b;padding:0}
+.sw svg{width:26px;height:26px}
+.x{min-height:44px;width:44px;padding:0;border-color:var(--line);font-size:20px;line-height:1}
+.mini{font-size:14px;color:var(--mute)}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:14px;white-space:nowrap}
+.chk input{min-height:auto;width:18px;height:18px}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:42px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.warn{color:var(--red);font-size:14px;margin:8px 0 0}
+textarea{width:100%;min-height:150px;resize:vertical;line-height:1.5}
+.clue{display:grid;grid-template-columns:28px minmax(0,1fr) 44px;gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.clue .n{font-weight:600;color:var(--red);padding-top:2px}
+.clue .src{font-size:14px;color:var(--mute)}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+.stat div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:22px}
+.stat span{font-size:13px;color:var(--mute)}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;max-height:380px}
+details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
+.msg{padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);margin-top:12px}
+.msg.bad{border-color:var(--red)}
+.msg.good{border-color:#2f8f5b}
+</style>
+<section class="panel">
+
+  <!-- TABLERO -->
+  <div data-pane="board">
+    <h2>Crime scene</h2>
+    <p class="lead">Pick a brush and paint on the grid: rooms first, then furniture. Hatched squares cannot be occupied.</p>
+    <div class="group">
+      <div class="row">
+        <label for="size">Size</label>
+        <select id="size"></select>
+        <div class="seg" role="group" aria-label="Brush">
+          <button id="mRoom" aria-pressed="true">Rooms</button>
+          <button id="mObj" aria-pressed="false">Objects</button>
+        </div>
+      </div>
+    </div>
+    <div class="group" id="gRooms">
+      <h3>Rooms <button id="addRoom">+ Add</button></h3>
+      <div id="rooms" class="list"></div>
+    </div>
+    <div class="group" id="gObjs">
+      <h3>Objects <button id="addObj">+ Add</button></h3>
+      <p class="mini" style="margin:0 0 8px">With the object brush, tap a square to place the chosen object; tap again to remove it.</p>
+      <div id="objs" class="list"></div>
+    </div>
+    <div class="group">
+      <h3>People <button id="fitPeople">Match grid size</button></h3>
+      <p class="mini" style="margin:0 0 8px">As many as rows. Mark the victim.</p>
+      <div id="people" class="list"></div>
+      <p id="peopleWarn" class="warn" hidden></p>
+    </div>
+    <div class="group">
+      <h3>File</h3>
+      <div class="row">
+        <button id="loadSample">Load example</button>
+        <button id="blank">Empty board</button>
+        <button id="copyJson">Copy JSON</button>
+        <label class="mini" for="file">Upload a case (.json)</label>
+        <input id="file" type="file" accept=".json,application/json">
+      </div>
+      <details style="margin-top:10px"><summary>Edit the JSON by hand</summary>
+        <textarea id="json" spellcheck="false" style="font:13px/1.45 ui-monospace,monospace;min-height:200px"></textarea>
+        <div class="row" style="margin-top:8px"><button id="applyJson">Apply JSON</button><span id="jsonMsg" class="mini"></span></div>
+      </details>
+    </div>
+  </div>
+
+  <!-- PISTAS -->
+  <div data-pane="clues" hidden>
+    <h2>Clues</h2>
+    <p class="lead">Write them as they appear in the puzzle, one per line, in any language. An AI model translates them into constraints you can review before solving.</p>
+    <textarea id="clueText" placeholder="Anna was standing on a rug.&#10;Bruno was exactly one row north of Clara."></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="interpret" class="pri">Interpret clues</button>
+      <span id="intMsg" class="mini"></span>
+    </div>
+    <details id="keyBox" hidden open style="margin-top:10px"><summary>AI provider for interpreting clues</summary>
+      <div class="row">
+        <label for="prov">Provider</label>
+        <select id="prov"><option value="groq">Groq (free)</option><option value="anthropic">Anthropic</option></select>
+        <input id="model" aria-label="Model" style="flex:1 1 200px">
+      </div>
+      <div class="row" style="margin-top:8px"><input id="apiKey" type="password" autocomplete="off" aria-label="API key" style="flex:1 1 220px"><button id="forgetKey">Forget key</button></div>
+      <p class="mini" id="provHelp"></p>
+    </details>
+    <div class="group" style="margin-top:18px">
+      <h3>Constraints <span class="mini" id="clueCount"></span></h3>
+      <div id="clueList"></div>
+      <p class="mini">Rows are numbered from the top (north) down; columns from the left (west). “Beside” means an orthogonally adjacent square in the same room.</p>
+      <details><summary>Edit constraints as JSON</summary>
+        <textarea id="clueJson" spellcheck="false" style="font:13px/1.45 ui-monospace,monospace;min-height:200px"></textarea>
+        <div class="row" style="margin-top:8px"><button id="applyClues">Apply</button><span id="clueJsonMsg" class="mini"></span></div>
+        <p class="mini">Types: room, row, col, on, beside (person p), sameRoom, adjacent, rowLess, colLess (p and q; accept "neg": true), rowDiff/colDiff (p, q, d = row(p) − row(q)), alone (p), aloneWith (p, q), roomCount (room, count).</p>
+      </details>
+    </div>
+  </div>
+
+  <!-- RESOLVER -->
+  <div data-pane="solve" hidden>
+    <h2>Solve</h2>
+    <p class="lead">Binary variables x<sub>p,i,j</sub> = 1 if person p stands on square (i, j). Rules: one square per person, one person per row and per column, blocked squares empty, and exactly one other person in the victim’s room.</p>
+    <div class="row">
+      <div class="seg" role="group" aria-label="Engine">
+        <button id="eLP" aria-pressed="true">Integer program · HiGHS</button>
+        <button id="eCP" aria-pressed="false">Constraint search</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="uniq" checked> Check uniqueness</label>
+    </div>
+    <div class="row" style="margin-top:12px"><button id="go" class="pri">Solve</button><span id="engineMsg" class="mini"></span></div>
+    <div id="result"></div>
+    <details id="lpBox" hidden style="margin-top:14px"><summary>Show the integer program (LP format)</summary>
+      <div class="row" style="margin:6px 0"><button id="copyLP">Copy model</button><span class="mini" id="lpInfo"></span></div>
+      <pre id="lp"></pre>
+    </details>
+  </div>
+</section>
+</main>
+<footer style="max-width:1240px;margin:auto;padding:0 20px 40px;color:var(--mute);font-size:14px"><p>Inspired by <a href="https://murdoku.com/" target="_blank" rel="noopener">Murdoku</a> by Manuel Garand. Murdoku™ is a trademark of Digivoid Studios Inc. This is an independent, non-commercial educational demo, not affiliated with or endorsed by them. Provided as is.</p></footer>
+
+<script src="core.js"></script>
+<script>
+{
+const SAMPLE = {"n": 6, "rooms": [{"name": "Living room", "color": "#f4c95d"}, {"name": "Kitchen", "color": "#8fd1b4"}, {"name": "Bedroom", "color": "#b9a7e8"}, {"name": "Bathroom", "color": "#8cc6ef"}, {"name": "Garden", "color": "#a8d672"}], "objectTypes": [{"name": "Chair", "occ": true, "icon": "chair"}, {"name": "Rug", "occ": true, "icon": "rug"}, {"name": "Bed", "occ": true, "icon": "bed"}, {"name": "Table", "occ": false, "icon": "table"}, {"name": "Plant", "occ": false, "icon": "plant"}, {"name": "Bookshelf", "occ": false, "icon": "shelf"}], "cellRoom": [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [2, 2, 3, 3, 1, 1], [2, 2, 3, 3, 4, 4], [2, 2, 4, 4, 4, 4], [2, 2, 4, 4, 4, 4]], "cellObj": [[null, 1, 1, 3, null, null], [5, null, null, 3, null, null], [5, null, null, null, null, 0], [null, null, null, null, 0, null], [null, 2, null, null, 4, null], [null, 2, null, null, null, null]], "people": [{"name": "Anna"}, {"name": "Bruno"}, {"name": "Clara"}, {"name": "Diego"}, {"name": "Elena"}, {"name": "Victor"}], "victim": 5, "clues": [{"t": "on", "p": "Anna", "obj": "Rug", "src": "Anna was standing on a rug."}, {"t": "beside", "p": "Bruno", "obj": "Table", "src": "Bruno was beside a table."}, {"t": "room", "p": "Clara", "room": "Bathroom", "src": "Clara was in the bathroom."}, {"t": "on", "p": "Diego", "obj": "Bed", "src": "Diego was lying on a bed."}, {"t": "beside", "p": "Elena", "obj": "Plant", "src": "Elena was next to a plant."}], "clueText": "Anna was standing on a rug.\nBruno was beside a table.\nClara was in the bathroom.\nDiego was lying on a bed.\nElena was next to a plant."};
+const ICONS = {
+  chair:'<path d="M7 3v9h10V3M6 12h12v3H6zM7 15v6M17 15v6"/>',
+  rug:'<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M7 8h10v8H7zM2 7h2M2 12h2M2 17h2M20 7h2M20 12h2M20 17h2"/>',
+  bed:'<path d="M3 19V7M3 14h18v5M21 14v-2a2 2 0 0 0-2-2h-8v4M6 13a2 2 0 1 0 0-.1"/>',
+  table:'<path d="M3 9h18M5 9v11M19 9v11M3 9l2-3h14l2 3"/>',
+  plant:'<path d="M8 14h8l-1 7H9zM12 14V8M12 8c-3 0-5-2-5-5 3 0 5 2 5 5M12 11c1-3 4-4 6-3-1 3-4 4-6 3"/>',
+  shelf:'<rect x="5" y="3" width="14" height="18"/><path d="M5 9h14M5 15h14M8 6v3M11 12v3M9 18v3"/>',
+  tv:'<rect x="3" y="5" width="18" height="12" rx="1"/><path d="M8 21h8M12 17v4"/>',
+  car:'<path d="M3 16v-4l2-5h14l2 5v4zM3 16v3h3v-3M18 16v3h3v-3"/><circle cx="7" cy="13" r="1"/><circle cx="17" cy="13" r="1"/>',
+  water:'<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',
+  box:'<rect x="4" y="4" width="16" height="16" rx="2"/>'
+};
+const ICON_ES = {chair:'chair',rug:'rug',bed:'bed',table:'table',plant:'plant',shelf:'shelf',tv:'TV',car:'car',water:'puddle',box:'generic'};
+const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]||ICONS.box}</svg>`;
+const PALETTE = ['#f4c95d','#8fd1b4','#b9a7e8','#8cc6ef','#a8d672','#f2a07b','#e9a3c9','#c7c2b4','#7fd3d8','#f7e37a'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+
+let P, mode = 'room', selRoom = 0, selObj = 0, engine = 'lp', result = null, shown = 0;
+try { P = JSON.parse(localStorage.getItem('whodunit-lab-v1')) } catch (e) {}
+if (!P || !P.n) P = clone(SAMPLE);
+const save = () => { try { localStorage.setItem('whodunit-lab-v1', JSON.stringify(P)) } catch (e) {} };
+const dirty = () => { result = null; save(); renderAll(); };
+
+// ---------- tabs ----------
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab);
+  if (b.dataset.tab === 'board') $('json').value = JSON.stringify(P, null, 1);
+});
+
+// ---------- board ----------
+// short unique label per person: initials for multi-word names, else the shortest prefix (≥2) nobody else shares
+function labels() {
+  const raw = P.people.map(p => { const w = p.name.trim().split(/\s+/); return w.length > 1 ? w.map(x => x[0]).join('') : w[0]; });
+  return raw.map((r, k) => {
+    for (let L = 2; L <= 4; L++) { const pre = r.slice(0, L); if (!raw.some((o, h) => h !== k && o.slice(0, L) === pre)) return pre.charAt(0).toUpperCase() + pre.slice(1); }
+    return String(k + 1);
+  });
+}
+function initials(name) { const k = P.people.findIndex(p => p.name === name); return labels()[k] ?? name.slice(0, 2); }
+function renderBoard() {
+  const n = P.n, b = $('board');
+  b.style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`;
+  const sol = result && result.sols && result.sols[shown];
+  const who = {};
+  if (sol) sol.forEach((c, p) => who[c.i + ',' + c.j] = p);
+  const mur = sol ? murderer(sol) : -1;
+  let h = '';
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const r = P.cellRoom[i][j], o = P.cellObj[i][j], ot = o != null ? P.objectTypes[o] : null;
+    const th = (di, dj) => { const a = i + di, c = j + dj; return a < 0 || c < 0 || a >= n || c >= n || P.cellRoom[a][c] !== r; };
+    const sd = [th(-1,0), th(0,1), th(1,0), th(0,-1)];
+    const st = `background-color:${esc(P.rooms[r]?.color || '#ccc')};border-style:solid;border-width:${sd.map(t => t ? '1.5px' : '.5px').join(' ')};border-color:${sd.map(t => t ? '#151515' : 'rgba(0,0,0,.22)').join(' ')}`;
+    const p = who[i + ',' + j];
+    let tok = '';
+    if (p != null) tok = `<span class="tok ${p === P.victim ? 'vic' : p === mur ? 'mur' : ''}" title="${esc(P.people[p].name)}">${esc(initials(P.people[p].name))}</span>`;
+    h += `<div class="cell${ot && !ot.occ ? ' block' : ''}" data-i="${i}" data-j="${j}" style="${st}" title="Row ${i + 1}, column ${j + 1}${ot ? ' · ' + esc(ot.name) : ''}">${ot ? svg(ot.icon) : ''}${tok}</div>`;
+  }
+  b.innerHTML = h;
+  b.style.setProperty('--tf', Math.max(8, Math.min(17, (b.clientWidth || 560) / n * 0.36)).toFixed(1) + 'px');
+  $('legend').innerHTML = P.rooms.map(r => `<span><i style="background:${esc(r.color)}"></i>${esc(r.name)}</span>`).join('') +
+    (sol ? P.people.map((q, k) => `<span><b>${esc(initials(q.name))}</b> ${esc(q.name)}</span>`).join('') : '');
+  const v = $('verdict');
+  if (sol) { v.hidden = false; v.innerHTML = `<b>${esc(P.people[mur]?.name)}</b> was alone with ${esc(P.people[P.victim].name)}: the murderer.`; }
+  else v.hidden = true;
+}
+function murderer(sol) { const v = sol[P.victim]; return sol.findIndex((c, p) => p !== P.victim && c.r === v.r); }
+
+let painting = false;
+const paint = el => {
+  if (!el || !el.dataset.i) return;
+  const i = +el.dataset.i, j = +el.dataset.j;
+  if (mode === 'room') { if (P.cellRoom[i][j] === selRoom) return; P.cellRoom[i][j] = selRoom; }
+  else P.cellObj[i][j] = P.cellObj[i][j] === selObj ? null : selObj;
+  result = null; save(); renderBoard();
+};
+$('board').addEventListener('pointerdown', e => { painting = mode === 'room'; paint(e.target.closest('.cell')); });
+$('board').addEventListener('pointermove', e => { if (painting) paint(document.elementFromPoint(e.clientX, e.clientY)?.closest('.cell')); });
+addEventListener('pointerup', () => { if (painting) { painting = false; renderSide(); } });
+
+// ---------- board panel ----------
+$('size').innerHTML = Array.from({length:22},(_,k)=>k+4).map(k => `<option value="${k}">${k} × ${k}</option>`).join('');
+$('size').onchange = e => {
+  const m = +e.target.value, old = P;
+  P.cellRoom = [...Array(m)].map((_, i) => [...Array(m)].map((_, j) => old.cellRoom[i]?.[j] ?? 0));
+  P.cellObj = [...Array(m)].map((_, i) => [...Array(m)].map((_, j) => old.cellObj[i]?.[j] ?? null));
+  P.n = m; dirty();
+};
+const setMode = m => { mode = m; $('mRoom').setAttribute('aria-pressed', m === 'room'); $('mObj').setAttribute('aria-pressed', m === 'obj'); renderSide(); };
+$('mRoom').onclick = () => setMode('room'); $('mObj').onclick = () => setMode('obj');
+
+function renderSide() {
+  $('size').value = P.n;
+  $('rooms').innerHTML = P.rooms.map((r, k) => `<div class="item ${mode === 'room' && k === selRoom ? 'sel' : ''}">
+    <button class="sw" data-selroom="${k}" style="background:${esc(r.color)}" aria-label="Paint ${esc(r.name)}"></button>
+    <input value="${esc(r.name)}" data-rname="${k}" aria-label="Room name">
+    <input type="color" value="${esc(r.color)}" data-rcol="${k}" aria-label="Colour" style="width:44px;padding:2px">
+    <button class="x" data-delroom="${k}" aria-label="Delete" ${P.rooms.length < 2 ? 'disabled' : ''}>×</button></div>`).join('');
+  $('objs').innerHTML = P.objectTypes.map((o, k) => `<div class="item ${mode === 'obj' && k === selObj ? 'sel' : ''}">
+    <button class="sw" data-selobj="${k}" style="${o.occ ? '' : 'background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.13) 0 3px,transparent 3px 8px);'}background-color:#eceae4" aria-label="Place ${esc(o.name)}">${svg(o.icon)}</button>
+    <span class="row" style="gap:6px"><input value="${esc(o.name)}" data-oname="${k}" aria-label="Object name" style="flex:1 1 90px">
+    <select data-oicon="${k}" aria-label="Icon">${Object.keys(ICONS).map(x => `<option value="${x}" ${x === o.icon ? 'selected' : ''}>${ICON_ES[x]}</option>`).join('')}</select></span>
+    <label class="chk"><input type="checkbox" data-oocc="${k}" ${o.occ ? 'checked' : ''}> walkable</label>
+    <button class="x" data-delobj="${k}" aria-label="Delete">×</button></div>`).join('');
+  $('people').innerHTML = P.people.map((p, k) => `<div class="item" style="grid-template-columns:44px minmax(0,1fr) auto 44px">
+    <span class="sw" style="background:#151515;color:#fff;font-weight:600;cursor:default">${esc(initials(p.name))}</span>
+    <input value="${esc(p.name)}" data-pname="${k}" aria-label="Name">
+    <label class="chk"><input type="radio" name="vic" data-vic="${k}" ${k === P.victim ? 'checked' : ''}> victim</label>
+    <button class="x" data-delp="${k}" aria-label="Delete">×</button></div>`).join('');
+  const w = $('peopleWarn');
+  w.hidden = P.people.length === P.n;
+  w.textContent = `There are ${P.people.length} people and ${P.n} rows: they must match.`;
+}
+document.querySelector('.panel').addEventListener('click', e => {
+  const d = e.target.closest('[data-selroom],[data-delroom],[data-selobj],[data-delobj],[data-delp]')?.dataset; if (!d) return;
+  if (d.selroom) { selRoom = +d.selroom; setMode('room'); }
+  if (d.selobj) { selObj = +d.selobj; setMode('obj'); }
+  if (d.delroom) { const k = +d.delroom; P.rooms.splice(k, 1); P.cellRoom = P.cellRoom.map(r => r.map(x => x === k ? 0 : x > k ? x - 1 : x)); selRoom = 0; dirty(); }
+  if (d.delobj) { const k = +d.delobj; P.objectTypes.splice(k, 1); P.cellObj = P.cellObj.map(r => r.map(x => x === k ? null : x != null && x > k ? x - 1 : x)); selObj = 0; dirty(); }
+  if (d.delp) { const k = +d.delp; P.people.splice(k, 1); if (P.victim >= P.people.length || P.victim === k) P.victim = 0; else if (P.victim > k) P.victim--; dirty(); }
+});
+document.querySelector('.panel').addEventListener('change', e => {
+  const d = e.target.dataset;
+  if (d.rname) P.rooms[+d.rname].name = e.target.value.trim() || 'Room';
+  else if (d.rcol) P.rooms[+d.rcol].color = e.target.value;
+  else if (d.oname) P.objectTypes[+d.oname].name = e.target.value.trim() || 'Object';
+  else if (d.oicon) P.objectTypes[+d.oicon].icon = e.target.value;
+  else if (d.oocc) P.objectTypes[+d.oocc].occ = e.target.checked;
+  else if (d.pname) P.people[+d.pname].name = e.target.value.trim() || 'Person';
+  else if (d.vic) P.victim = +d.vic;
+  else return;
+  dirty();
+});
+$('addRoom').onclick = () => { P.rooms.push({ name: 'Room ' + (P.rooms.length + 1), color: PALETTE[P.rooms.length % PALETTE.length] }); selRoom = P.rooms.length - 1; mode = 'room'; setMode('room'); dirty(); };
+$('addObj').onclick = () => { P.objectTypes.push({ name: 'Object ' + (P.objectTypes.length + 1), occ: false, icon: 'box' }); selObj = P.objectTypes.length - 1; setMode('obj'); dirty(); };
+$('fitPeople').onclick = () => {
+  while (P.people.length < P.n) P.people.push({ name: 'Person ' + (P.people.length + 1) });
+  P.people.length = P.n; if (P.victim >= P.n) P.victim = P.n - 1; dirty();
+};
+$('loadSample').onclick = () => { P = clone(SAMPLE); selRoom = selObj = 0; dirty(); };
+$('blank').onclick = () => {
+  const n = P.n;
+  P = { n, rooms: [{ name: 'Room 1', color: PALETTE[0] }], objectTypes: clone(SAMPLE.objectTypes),
+    cellRoom: [...Array(n)].map(() => Array(n).fill(0)), cellObj: [...Array(n)].map(() => Array(n).fill(null)),
+    people: [...Array(n)].map((_, k) => ({ name: 'Person ' + (k + 1) })), victim: n - 1, clues: [], clueText: '' };
+  selRoom = selObj = 0; dirty();
+};
+const loadJSON = txt => {
+  const o = JSON.parse(txt);
+  if (!o.n || !Array.isArray(o.cellRoom) || !Array.isArray(o.rooms) || !Array.isArray(o.people)) throw new Error('missing fields: n, rooms, cellRoom, people…');
+  o.objectTypes ||= []; o.cellObj ||= [...Array(o.n)].map(() => Array(o.n).fill(null)); o.clues ||= []; o.victim ??= 0;
+  P = o; selRoom = selObj = 0; dirty();
+};
+$('applyJson').onclick = () => { try { loadJSON($('json').value); $('jsonMsg').textContent = 'Applied.'; } catch (e) { $('jsonMsg').textContent = 'Invalid JSON: ' + e.message; } };
+$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { loadJSON(await f.text()); $('jsonMsg').textContent = ''; } catch (err) { alertMsg('Could not read the file: ' + err.message); } };
+const alertMsg = t => { $('peopleWarn').hidden = false; $('peopleWarn').textContent = t; };
+const copy = async (txt, btn) => { try { await navigator.clipboard.writeText(txt); const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1400); } catch (e) { btn.textContent = 'Could not copy'; } };
+$('copyJson').onclick = e => copy(JSON.stringify(P, null, 1), e.target);
+
+// ---------- clues ----------
+function renderClues() {
+  $('clueText').value = P.clueText || '';
+  $('clueCount').textContent = P.clues.length ? `${P.clues.length}` : '';
+  const W = Core.prepare(P);
+  $('clueList').innerHTML = P.clues.length ? P.clues.map((c, k) => `<div class="clue"><span class="n">${k + 1}</span>
+    <div><div>${esc(Core.describe(c))}</div>${c.src ? `<div class="src">“${esc(c.src)}”</div>` : ''}</div>
+    <button class="x" data-delclue="${k}" aria-label="Delete clue">×</button></div>`).join('')
+    : '<p class="mini">No constraints yet. Write the clues above and press “Interpret clues”.</p>';
+  $('clueJson').value = JSON.stringify(P.clues, null, 1);
+  const bad = W.errors.filter(x => !/people but the grid/.test(x));
+  if (bad.length) $('clueList').insertAdjacentHTML('beforeend', `<p class="warn">${bad.map(esc).join('<br>')}</p>`);
+}
+$('clueList').onclick = e => { const k = e.target.dataset.delclue; if (k != null) { P.clues.splice(+k, 1); dirty(); } };
+$('clueText').oninput = e => { P.clueText = e.target.value; save(); };
+$('applyClues').onclick = () => { try { const c = JSON.parse($('clueJson').value); if (!Array.isArray(c)) throw new Error('it must be a list'); P.clues = c; dirty(); $('clueJsonMsg').textContent = 'Applied.'; } catch (e) { $('clueJsonMsg').textContent = 'Invalid JSON: ' + e.message; } };
+
+let samplerP = null;
+const PROV = {
+  groq: { key: 'gsk_…', model: 'openai/gpt-oss-120b',
+    help: 'Free key (no card needed) at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. The free plan has per-minute and per-day limits.' },
+  anthropic: { key: 'sk-ant-…', model: 'claude-sonnet-5-5',
+    help: 'Paid key at <a href="https://console.anthropic.com/" target="_blank" rel="noopener">console.anthropic.com</a>.' }
+};
+let AI = { prov: 'groq', keys: {}, models: {} };
+try { Object.assign(AI, JSON.parse(localStorage.getItem('murdoku-ai')) || {}); const old = localStorage.getItem('murdoku-apikey'); if (old && !AI.keys.anthropic) AI.keys.anthropic = old; } catch (e) {}
+const saveAI = () => { try { localStorage.setItem('murdoku-ai', JSON.stringify(AI)) } catch (e) {} };
+function showProv() {
+  const p = PROV[AI.prov];
+  $('prov').value = AI.prov; $('apiKey').placeholder = 'API key (' + p.key + ')';
+  $('apiKey').value = AI.keys[AI.prov] || ''; $('model').value = AI.models[AI.prov] || p.model;
+  $('provHelp').innerHTML = p.help + ' The key is stored only in this browser and sent straight to the provider; avoid shared computers.';
+}
+showProv();
+$('prov').onchange = e => { AI.prov = e.target.value; saveAI(); showProv(); };
+$('apiKey').onchange = e => { AI.keys[AI.prov] = e.target.value.trim(); saveAI(); };
+$('model').onchange = e => { AI.models[AI.prov] = e.target.value.trim(); saveAI(); };
+$('forgetKey').onclick = () => { delete AI.keys[AI.prov]; saveAI(); showProv(); };
+if (!window.claude?.use) $('keyBox').hidden = false;
+const pickJSON = txt => { const m = String(txt).match(/\{[\s\S]*\}|\[[\s\S]*\]/); if (!m) throw { message: 'the reply contained no JSON' }; return JSON.parse(m[0]); };
+async function post(url, headers, body) {
+  let r;
+  try { r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }); }
+  catch (e) { throw { message: 'could not reach the provider (network or browser blocking?)' }; }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 429) throw { message: 'the provider’s usage limit was reached; wait a minute' };
+  if (!r.ok) throw { message: j.error?.message || ('error HTTP ' + r.status) };
+  return j;
+}
+async function viaApi(prompt) {
+  const key = (AI.keys[AI.prov] || '').trim(), model = AI.models[AI.prov] || PROV[AI.prov].model;
+  if (!key) throw { message: 'enter the API key in the box below' };
+  if (AI.prov === 'groq') {
+    const j = await post('https://api.groq.com/openai/v1/chat/completions', { authorization: 'Bearer ' + key },
+      { model, temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] });
+    return pickJSON(j.choices?.[0]?.message?.content || '');
+  }
+  const j = await post('https://api.anthropic.com/v1/messages', { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    { model, max_tokens: 4000, messages: [{ role: 'user', content: prompt }] });
+  return pickJSON((j.content || []).map(c => c.text || '').join(''));
+}
+const sampler = () => samplerP ||= (async () => {
+  const s = window.claude?.use ? await window.claude.use('sample') : null;
+  if (s) return { json: (p, o) => s.json(p, o) };
+  $('keyBox').hidden = false;
+  return { json: p => viaApi(p) };
+})();
+function promptFor(text) {
+  return `Translate the clues of a murder-mystery grid puzzle into JSON constraints. The clues may be in any language. Reply ONLY with JSON: {"clues":[...],"unparsed":["sentence you could not translate", ...]}.
+
+Puzzle data:
+- Grid ${P.n}×${P.n}. Rows 1..${P.n} from top (north) to bottom (south); columns 1..${P.n} from left (west) to right (east). "Last row" = ${P.n}.
+- People (use these exact names): ${P.people.map(p => p.name).join(', ')}. Victim: ${P.people[P.victim]?.name}.
+- Rooms (exact names): ${P.rooms.map(r => r.name).join(', ')}.
+- Object types (exact names): ${P.objectTypes.map(o => o.name + (o.occ ? ' (can be stood on)' : ' (cannot be stood on)')).join(', ')}.
+
+Constraint types (add "src" with the original sentence, and "neg": true to negate where allowed):
+- {"t":"room","p":P,"room":R} P was in room R (neg allowed)
+- {"t":"row","p":P,"k":n} / {"t":"col","p":P,"k":n} P was in that row/column (neg allowed)
+- {"t":"on","p":P,"obj":O} P was on / standing on / sitting on / lying on an object O (neg allowed)
+- {"t":"beside","p":P,"obj":O} P was beside / next to an object O (neg allowed)
+- {"t":"sameRoom","p":P,"q":Q} same room (neg: different rooms)
+- {"t":"adjacent","p":P,"q":Q} P was on a square next to Q (neg allowed)
+- {"t":"rowLess","p":P,"q":Q} P was further north (smaller row) than Q; {"t":"colLess",...} P further west than Q
+- {"t":"rowDiff","p":P,"q":Q,"d":d} row(P) − row(Q) = d. "exactly 2 rows north of Q" → d = -2; "south" → positive; "same row" → 0
+- {"t":"colDiff","p":P,"q":Q,"d":d} column(P) − column(Q) = d. West negative, east positive
+- {"t":"alone","p":P} P was the only person in their room
+- {"t":"aloneWith","p":P,"q":Q} P and Q were alone together in the same room
+- {"t":"roomCount","room":R,"count":k} room R held exactly k people ("R was empty" → 0)
+
+One sentence may produce several constraints. If a mentioned object or room is not in the list, choose the closest one; if nothing is close, put the sentence in "unparsed". Do not add the general murder rule: it is already included.
+
+Clues:
+${text}`;
+}
+$('interpret').onclick = async () => {
+  const text = $('clueText').value.trim(); if (!text) return;
+  const btn = $('interpret'), msg = $('intMsg');
+  const s = await sampler();
+  btn.disabled = true; msg.textContent = 'Interpreting…';
+  try {
+    const out = await s.json(promptFor(text), { modelTier: 'default' });
+    const clues = Array.isArray(out) ? out : out.clues || [];
+    P.clues = clues; P.clueText = text; result = null; save(); renderAll();
+    const un = out.unparsed || [];
+    msg.textContent = `${clues.length} constraints.` + (un.length ? ` Not understood: ${un.join(' · ')}` : ' Review them, then go to Solve.');
+  } catch (e) {
+    msg.textContent = e.code === 'not_granted' ? 'No permission to ask Claude: use the JSON editor.' : e.code === 'rate_limited' ? 'Too many requests; wait a moment.' : 'Could not interpret: ' + (e.message || e);
+  } finally { btn.disabled = false; }
+};
+
+// ---------- solve ----------
+let highsP = null;
+const CDN = 'https://cdn.jsdelivr.net/npm/highs@1.16.0/build/';
+const loadScript = src => new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => { sc.remove(); ko(new Error('no se pudo cargar ' + src)); }; document.body.appendChild(sc); });
+const loadHighs = () => highsP ||= (async () => {
+  let base = '';
+  try { await loadScript('highs.js'); } catch (e) { base = CDN; await loadScript(CDN + 'highs.js'); }
+  return Module({ locateFile: f => base + f });
+})();
+const setEngine = e => { engine = e; $('eLP').setAttribute('aria-pressed', e === 'lp'); $('eCP').setAttribute('aria-pressed', e === 'cp'); };
+$('eLP').onclick = () => setEngine('lp'); $('eCP').onclick = () => setEngine('cp');
+const fmt = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2) + ' s';
+const where = c => `row ${c.i + 1}, col ${c.j + 1}`;
+
+$('go').onclick = async () => {
+  const W = Core.prepare(P), out = $('result');
+  if (W.errors.length) { out.innerHTML = `<div class="msg bad">${W.errors.map(esc).join('<br>')}</div>`; return; }
+  $('go').disabled = true; out.innerHTML = '<div class="msg">Solving…</div>';
+  await new Promise(r => setTimeout(r, 30));
+  const lp = Core.buildLP(W);
+  $('lp').textContent = lp; $('lpBox').hidden = false;
+  const nv = (lp.split('Binary')[1].match(/x_/g) || []).length, nc = (lp.split('Subject To')[1].split('Binary')[0].match(/^ \S+:/gm) || []).length;
+  $('lpInfo').textContent = `${nv} variables binarias · ${nc} restricciones`;
+  const t0 = performance.now();
+  let sols = [], status = '', note = '';
+  try {
+    if (engine === 'lp') {
+      $('engineMsg').textContent = 'Loading HiGHS…';
+      let h; try { h = await loadHighs(); } catch (e) { highsP = null; throw new Error('Could not load HiGHS (' + e.message + '). Try the constraint search engine.'); }
+      $('engineMsg').textContent = '';
+      const r = h.solve(lp);
+      status = r.Status;
+      if (r.Status === 'Optimal') {
+        sols.push(Core.parseSol(W, r));
+        if ($('uniq').checked) { const r2 = h.solve(Core.buildLP(W, [sols[0]])); if (r2.Status === 'Optimal') sols.push(Core.parseSol(W, r2)); note = r2.Status === 'Optimal' ? 'otra' : 'unica'; }
+      }
+    } else {
+      const r = Core.solveCP(W, $('uniq').checked ? 2 : 1);
+      sols = r.sols; status = sols.length ? 'Optimal' : (r.complete ? 'Infeasible' : 'Limit');
+      if ($('uniq').checked && sols.length) note = sols.length > 1 ? 'otra' : r.complete ? 'unica' : 'limite';
+      if (!r.complete && !sols.length) status = 'Search limit';
+      note += '|' + r.nodes;
+    }
+  } catch (e) { out.innerHTML = `<div class="msg bad">${esc(e.message)}</div>`; $('go').disabled = false; return; }
+  const ms = performance.now() - t0;
+  $('go').disabled = false;
+  const [u, nodes] = note.split('|');
+  result = { sols }; shown = 0;
+  renderBoard();
+  if (!sols.length) {
+    out.innerHTML = `<div class="stat"><div><b>${esc(status)}</b><span>status</span></div><div><b>${fmt(ms)}</b><span>time</span></div></div>
+    <div class="msg bad">No arrangement satisfies every clue. Check the scene (too many blocked squares? rooms painted right?) and how the clues were translated.</div>`;
+    return;
+  }
+  const mk = s => P.people.map((p, k) => `<tr><td>${esc(p.name)}${k === P.victim ? ' (victim)' : ''}</td><td>${esc(P.rooms[s[k].r]?.name)}</td><td>${where(s[k])}</td></tr>`).join('');
+  const uniqTxt = u === 'unica' ? 'Yes' : u === 'otra' ? 'No' : u === 'limite' ? '?' : '—';
+  out.innerHTML = `<div class="stat">
+      <div><b>${esc(P.people[murderer(sols[0])]?.name)}</b><span>murderer</span></div>
+      <div><b>${fmt(ms)}</b><span>time${engine === 'cp' ? ' · ' + nodes + ' nodes' : ''}</span></div>
+      <div><b>${uniqTxt}</b><span>unique solution</span></div></div>
+    ${u === 'unica' ? `<div class="msg good">${engine === 'lp' ? 'Adding the cut Σ x<sub>p,c*(p)</sub> ≤ ' + (P.n - 1) + ', which excludes this solution, makes the model infeasible: the solution is unique.' : 'Exhaustive search finds no other solution: it is unique.'}</div>` : ''}
+    ${u === 'otra' ? `<div class="msg bad">There is at least one other solution: clues are missing or one was mistranslated. <button id="flip" style="margin-left:6px">Show the other</button></div>` : ''}
+    ${u === 'limite' ? `<div class="msg">The search hit its node limit before confirming uniqueness; use the integer program.</div>` : ''}
+    <div class="scroll" style="margin-top:12px"><table style="width:100%;border-collapse:collapse" class="sol"><thead><tr><th>Person</th><th>Room</th><th>Position</th></tr></thead><tbody id="solBody">${mk(sols[0])}</tbody></table></div>`;
+  const fl = $('flip');
+  if (fl) fl.onclick = () => { shown = 1 - shown; fl.textContent = shown ? 'Show the first' : 'Show the other'; $('solBody').innerHTML = mk(sols[shown]); renderBoard(); };
+};
+$('copyLP').onclick = e => copy($('lp').textContent, e.target);
+
+addEventListener('resize', () => { const b = $('board'); b.style.setProperty('--tf', Math.max(8, Math.min(17, b.clientWidth / P.n * 0.36)).toFixed(1) + 'px'); });
+function renderAll() { renderBoard(); renderSide(); renderClues(); if (!result) { $('result').innerHTML = ''; } }
+renderAll();
+}
+</script>
+<style>
+table.sol th,table.sol td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:15px}
+table.sol th{font-size:13px;color:var(--mute);font-weight:500}
+</style>
+</body>
+</html>

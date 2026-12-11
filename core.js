@@ -1,15 +1,15 @@
-// ===== Núcleo Murdoku: validación, modelo PLE (formato LP), solver CP y descripción de pistas =====
+// ===== Core: validation, MILP model (LP format), CP search and clue descriptions =====
 const Core = (() => {
   const norm = s => String(s ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
   // Resuelve nombres -> índices y devuelve estructura de trabajo
   function prepare(P) {
     const n = P.n, N = P.people.length, errors = [];
-    if (N !== n) errors.push(`Hay ${N} personas pero la cuadrícula es ${n}×${n}: deben coincidir (una por fila y columna).`);
-    if (P.victim == null || P.victim < 0 || P.victim >= N) errors.push('Marca quién es la víctima.');
-    const pIdx = name => { const i = P.people.findIndex(p => norm(p.name) === norm(name)); if (i < 0) errors.push(`Persona desconocida: «${name}»`); return i; };
-    const rIdx = name => { const i = P.rooms.findIndex(r => norm(r.name) === norm(name)); if (i < 0) errors.push(`Habitación desconocida: «${name}»`); return i; };
-    const oIdx = name => { const i = P.objectTypes.findIndex(o => norm(o.name) === norm(name)); if (i < 0) errors.push(`Objeto desconocido: «${name}»`); return i; };
+    if (N !== n) errors.push(`There are ${N} people but the grid is ${n}×${n}: they must match (one per row and column).`);
+    if (P.victim == null || P.victim < 0 || P.victim >= N) errors.push('Mark who the victim is.');
+    const pIdx = name => { const i = P.people.findIndex(p => norm(p.name) === norm(name)); if (i < 0) errors.push(`Unknown person: “${name}”`); return i; };
+    const rIdx = name => { const i = P.rooms.findIndex(r => norm(r.name) === norm(name)); if (i < 0) errors.push(`Unknown room: “${name}”`); return i; };
+    const oIdx = name => { const i = P.objectTypes.findIndex(o => norm(o.name) === norm(name)); if (i < 0) errors.push(`Unknown object: “${name}”`); return i; };
     const cells = [];
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) cells.push({ i, j, r: P.cellRoom[i][j], o: P.cellObj[i][j] });
     const at = (i, j) => cells[i * n + j];
@@ -22,7 +22,7 @@ const Core = (() => {
       if ('q' in c) o.Q = pIdx(c.q);
       if ('room' in c) o.R = rIdx(c.room);
       if ('obj' in c) o.O = oIdx(c.obj);
-      if ((c.t === 'row' || c.t === 'col') && !(c.k >= 1 && c.k <= n)) errors.push(`Pista ${k + 1}: ${c.t === 'row' ? 'fila' : 'columna'} ${c.k} fuera de rango`);
+      if ((c.t === 'row' || c.t === 'col') && !(c.k >= 1 && c.k <= n)) errors.push(`Clue ${k + 1}: ${c.t === 'row' ? 'row' : 'column'} ${c.k} out of range`);
       return o;
     });
     // conjunto de celdas para pistas unarias
@@ -108,7 +108,7 @@ const Core = (() => {
     cuts.forEach((sol, h) => add(`corte_unicidad_${h + 1}`, sum(sol.map((c, p) => X(p, c))), `<= ${N - 1}`));
     const vars = [];
     for (let p = 0; p < N; p++) for (const c of free) vars.push(X(p, c));
-    return `\\ Modelo PLE del Murdoku (generado)\n\\ x_p_i_j = 1 si la persona p está en la fila i, columna j\nMinimize\n obj: 0 ${vars[0]}\nSubject To\n${L.join('\n')}\nBinary\n ${vars.join('\n ')}\nEnd\n`;
+    return `\\ Murder-mystery grid puzzle as a binary integer program (generated)\n\\ x_p_i_j = 1 if person p stands in row i, column j\nMinimize\n obj: 0 ${vars[0]}\nSubject To\n${L.join('\n')}\nBinary\n ${vars.join('\n ')}\nEnd\n`;
   }
 
   function parseSol(W, res) {
@@ -170,25 +170,32 @@ const Core = (() => {
 
   // ---------- Texto legible de una pista ----------
   function describe(c) {
-    const no = c.neg ? 'no ' : '';
+    const no = c.neg ? 'not ' : '', lc = x => String(x ?? '').toLowerCase();
+    const n = (k, w) => `${k} ${w}${Math.abs(k) === 1 ? '' : 's'}`;
     switch (c.t) {
-      case 'room': return `${c.p} ${no}está en ${c.room}`;
-      case 'row': return `${c.p} ${no}está en la fila ${c.k}`;
-      case 'col': return `${c.p} ${no}está en la columna ${c.k}`;
-      case 'on': return `${c.p} ${no}está sobre ${c.obj}`;
-      case 'beside': return `${c.p} ${no}está junto a ${c.obj}`;
-      case 'sameRoom': return `${c.p} ${c.neg ? 'no está en la misma habitación que' : 'está en la misma habitación que'} ${c.q}`;
-      case 'alone': return `${c.p} está solo/a en su habitación`;
-      case 'aloneWith': return `${c.p} está a solas con ${c.q}`;
-      case 'rowDiff': return c.d === 0 ? `${c.p} en la misma fila que ${c.q}` : `${c.p} está ${Math.abs(c.d)} fila(s) ${c.d < 0 ? 'al norte' : 'al sur'} de ${c.q}`;
-      case 'colDiff': return `${c.p} está ${Math.abs(c.d)} columna(s) ${c.d < 0 ? 'al oeste' : 'al este'} de ${c.q}`;
-      case 'rowLess': return `${c.p} está ${c.neg ? 'al sur' : 'al norte'} de ${c.q}`;
-      case 'colLess': return `${c.p} está ${c.neg ? 'al este' : 'al oeste'} de ${c.q}`;
-      case 'adjacent': return `${c.p} ${no}está al lado de ${c.q}`;
-      case 'roomCount': return `En ${c.room} hay ${c.count} persona(s)`;
+      case 'room': return `${c.p} was ${no}in the ${lc(c.room)}`;
+      case 'row': return `${c.p} was ${no}in row ${c.k}`;
+      case 'col': return `${c.p} was ${no}in column ${c.k}`;
+      case 'on': return `${c.p} was ${no}on a ${lc(c.obj)}`;
+      case 'beside': return `${c.p} was ${no}beside a ${lc(c.obj)}`;
+      case 'sameRoom': return `${c.p} was ${c.neg ? 'not in the same room as' : 'in the same room as'} ${c.q}`;
+      case 'alone': return `${c.p} was alone in the room`;
+      case 'aloneWith': return `${c.p} was alone with ${c.q}`;
+      case 'rowDiff': return c.d === 0 ? `${c.p} was in the same row as ${c.q}` : `${c.p} was ${n(Math.abs(c.d), 'row')} ${c.d < 0 ? 'north' : 'south'} of ${c.q}`;
+      case 'colDiff': return c.d === 0 ? `${c.p} was in the same column as ${c.q}` : `${c.p} was ${n(Math.abs(c.d), 'column')} ${c.d < 0 ? 'west' : 'east'} of ${c.q}`;
+      case 'rowLess': return `${c.p} was ${c.neg ? 'south' : 'north'} of ${c.q}`;
+      case 'colLess': return `${c.p} was ${c.neg ? 'east' : 'west'} of ${c.q}`;
+      case 'adjacent': return `${c.p} was ${no}next to ${c.q}`;
+      case 'roomCount': return `There ${c.count === 1 ? 'was' : 'were'} ${n(c.count, 'person').replace('persons', 'people')} in the ${lc(c.room)}`;
       default: return JSON.stringify(c);
     }
   }
-  return { prepare, buildLP, parseSol, solveCP, verify, describe, norm };
+  // comprobación de una pista con posiciones parciales: true / false / null (aún no se puede saber)
+  function status(W, c, pos) {
+    const need = c.t === 'roomCount' || c.t === 'alone' || c.t === 'aloneWith' ? [...Array(W.N).keys()] : ('Q' in c ? [c.P, c.Q] : [c.P]);
+    if (need.some(p => !pos[p])) return null;
+    return check(W, c, pos);
+  }
+  return { prepare, buildLP, parseSol, solveCP, verify, describe, status, check, victimOk, norm };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
