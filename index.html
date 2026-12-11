@@ -54,8 +54,8 @@ main{max-width:1240px;margin:auto;padding:34px 20px 60px;display:grid;grid-templ
 .cell svg{width:58%;height:58%;opacity:.85}
 .cell.block{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.13) 0 3px,transparent 3px 8px)}
 .coord{font-size:13px;color:var(--mute);display:grid;text-align:center}
-.tok{position:absolute;inset:12%;border-radius:50%;display:grid;place-items:center;background:#151515;color:#fff;font-weight:600;font-size:clamp(11px,2.2vw,17px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
-.tok.vic{background:#fff;color:var(--red);border:3px solid var(--red)}
+.tok{position:absolute;inset:10%;border-radius:50%;display:grid;place-items:center;background:#151515;color:#fff;font-weight:600;font-size:var(--tf,15px);line-height:1;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.tok.vic{background:#fff;color:var(--red);border:max(1.5px,calc(var(--tf,15px)*.18)) solid var(--red)}
 .tok.mur{background:var(--red);color:#fff}
 .verdict{margin-top:16px;padding:14px 16px;border-left:6px solid var(--red);background:var(--panel);font-size:18px}
 .verdict b{color:var(--red)}
@@ -234,10 +234,15 @@ document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
 });
 
 // ---------- tablero ----------
-function initials(name, all) {
-  const w = name.trim().split(/\s+/); let s = (w.length > 1 ? w[0][0] + w[1][0] : name.slice(0, 2));
-  return s.charAt(0).toUpperCase() + s.slice(1);
+// etiqueta corta y única por persona: iniciales si el nombre tiene varias palabras; si no, el prefijo más corto (≥2) que no comparta nadie
+function labels() {
+  const raw = P.people.map(p => { const w = p.name.trim().split(/\s+/); return w.length > 1 ? w.map(x => x[0]).join('') : w[0]; });
+  return raw.map((r, k) => {
+    for (let L = 2; L <= 4; L++) { const pre = r.slice(0, L); if (!raw.some((o, h) => h !== k && o.slice(0, L) === pre)) return pre.charAt(0).toUpperCase() + pre.slice(1); }
+    return String(k + 1);
+  });
 }
+function initials(name) { const k = P.people.findIndex(p => p.name === name); return labels()[k] ?? name.slice(0, 2); }
 function renderBoard() {
   const n = P.n, b = $('board');
   b.style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`;
@@ -257,6 +262,7 @@ function renderBoard() {
     h += `<div class="cell${ot && !ot.occ ? ' block' : ''}" data-i="${i}" data-j="${j}" style="${st}" title="Fila ${i + 1}, columna ${j + 1}${ot ? ' · ' + esc(ot.name) : ''}">${ot ? svg(ot.icon) : ''}${tok}</div>`;
   }
   b.innerHTML = h;
+  b.style.setProperty('--tf', Math.max(8, Math.min(17, (b.clientWidth || 560) / n * 0.36)).toFixed(1) + 'px');
   $('legend').innerHTML = P.rooms.map(r => `<span><i style="background:${esc(r.color)}"></i>${esc(r.name)}</span>`).join('') +
     (sol ? P.people.map((q, k) => `<span><b>${esc(initials(q.name))}</b> ${esc(q.name)}</span>`).join('') : '');
   const v = $('verdict');
@@ -278,7 +284,7 @@ $('board').addEventListener('pointermove', e => { if (painting) paint(document.e
 addEventListener('pointerup', () => { if (painting) { painting = false; renderSide(); } });
 
 // ---------- panel tablero ----------
-$('size').innerHTML = [4,5,6,7,8,9,10].map(k => `<option value="${k}">${k} × ${k}</option>`).join('');
+$('size').innerHTML = Array.from({length:22},(_,k)=>k+4).map(k => `<option value="${k}">${k} × ${k}</option>`).join('');
 $('size').onchange = e => {
   const m = +e.target.value, old = P;
   P.cellRoom = [...Array(m)].map((_, i) => [...Array(m)].map((_, j) => old.cellRoom[i]?.[j] ?? 0));
@@ -445,7 +451,7 @@ $('interpret').onclick = async () => {
 
 // ---------- resolver ----------
 let highsP = null;
-const CDN = 'https://cdn.jsdelivr.net/npm/highs@1.8.0/build/';
+const CDN = 'https://cdn.jsdelivr.net/npm/highs@1.16.0/build/';
 const loadScript = src => new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => { sc.remove(); ko(new Error('no se pudo cargar ' + src)); }; document.body.appendChild(sc); });
 const loadHighs = () => highsP ||= (async () => {
   let base = '';
@@ -512,6 +518,7 @@ $('go').onclick = async () => {
 };
 $('copyLP').onclick = e => copy($('lp').textContent, e.target);
 
+addEventListener('resize', () => { const b = $('board'); b.style.setProperty('--tf', Math.max(8, Math.min(17, b.clientWidth / P.n * 0.36)).toFixed(1) + 'px'); });
 function renderAll() { renderBoard(); renderSide(); renderClues(); if (!result) { $('result').innerHTML = ''; } }
 renderAll();
 }

@@ -12,7 +12,7 @@ Aplicación web para **resolver puzzles Murdoku** (el «sudoku de asesinatos» d
 4. **Resolución**: con HiGHS compilado a WebAssembly (en el navegador) o con una búsqueda CP con poda.
 5. **Solución**: fichas sobre el tablero, asesino destacado y comprobación de **unicidad** mediante un corte que excluye la solución encontrada.
 
-Todo se ejecuta en el navegador; no hay servidor.
+Todo se ejecuta en el navegador; no hay servidor. Admite tableros de 4×4 a 25×25: con N = 25 el modelo tiene unas 14.000 variables binarias y HiGHS lo resuelve en menos de un segundo. El motor CP, en cambio, puede quedarse sin presupuesto de búsqueda en tableros grandes con pocas pistas.
 
 ## Modelo PLE
 
@@ -62,7 +62,7 @@ Tipos de pista (`t`): `room`, `row`, `col`, `on`, `beside` (persona `p`), `sameR
 - `core.js`: núcleo independiente de la interfaz: validación, generador del modelo LP, solver CP, verificación y descripción de pistas.
 - `tests/`: pruebas con Node (`npm install && npm test`).
 
-HiGHS se carga desde `cdn.jsdelivr.net/npm/highs@1.8.0`.
+HiGHS se carga desde `cdn.jsdelivr.net/npm/highs@1.16.0`.
 
 ## Desarrollo local
 
