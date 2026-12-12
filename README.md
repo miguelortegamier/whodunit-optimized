@@ -25,13 +25,26 @@ The full tool: draw any case (4 × 4 to 25 × 25), write the clues, solve the bi
 
 On the **Board** tab, give the case a name and press **Save**. Saved cases are listed with **Open**, **Download** (a `.json` file) and **Delete** (with undo); the heading shows whether the board has unsaved changes. Cases live in the browser's `localStorage`, so they stay on that computer and browser: **Download all (backup)** writes them to one file, and uploading that file (or a single case) brings them back anywhere.
 
+### Furniture catalog
+
+**Objects → + From the catalog** offers 33 ready-made objects with their icons: chairs, sofas, beds, bathtubs and other things a person can be on, plus tables, wardrobes, plants, sinks, a piano, a fireplace and other things that block a square. Each one knows its usual names in English and Spanish (`catalog.js`), so the clue interpreter understands “sat on the couch” or “junto a la nevera” without any setup. Whether an object can be occupied can still be changed per board.
+
+### Clue analysis
+
+After solving, the **Solve** tab can analyse the clues:
+
+- **Which clues are needed?** (when the solution is unique). Each clue is removed in turn, the found solution is forbidden with a no-good cut, and the model is solved again. If another solution appears, the clue was needed; otherwise it is redundant. Each clue is tested on its own, so removing two redundant clues together may still break uniqueness.
+- **Which clues clash?** (when there is no solution). A deletion filter: starting from all the clues, each one is dropped for good if the model stays infeasible without it. What is left is a minimal set of clashing clues, an IIS restricted to the clues: remove or fix any one of them and the case has a solution. If even the house rules alone have no solution, the board itself is reported as the problem.
+
+Both use HiGHS, or the constraint search if HiGHS cannot be loaded (`analysis.js`).
+
 ### Turning clues into constraints
 
 Choose an **interpreter**:
 
 | Interpreter | Key | Notes |
 |---|---|---|
-| **Rules** (default) | none | Built-in patterns in English and Spanish: on / beside an object, room, row, column, north / south / east / west of someone (with or without a distance), next to, same or different room, alone, alone with, with another suspect, the only one on / in…, one room or another, nobody in a room. Instant, offline, deterministic. |
+| **Rules** (default) | none | Built-in patterns in English and Spanish: on / beside an object, room, row, column, north / south / east / west of someone (with or without a distance), next to, same or different room, alone, alone with, with another suspect, the only one on / in…, one room or another, in the same row or column as an object, in a corner, against a wall, nobody in a room. Instant, offline, deterministic. |
 | Claude | none | Only when the page is opened inside claude.ai. |
 | Pollinations | optional | Free; works without a key at a low, per-network rate. A key from enter.pollinations.ai raises it. |
 | Groq | free | `openai/gpt-oss-120b` in JSON mode; key at console.groq.com/keys. |
@@ -74,7 +87,7 @@ Variables `x[p,i,j] ∈ {0,1}` = 1 if person *p* stands on square (*i*, *j*), cr
 }
 ```
 
-Clue types (`t`): `room`, `row`, `col`, `on`, `beside` (person `p`), `sameRoom`, `adjacent`, `rowLess`, `colLess` (`p`, `q`; accept `"neg": true`), `rowDiff`, `colDiff` (`p`, `q`, `d` = row(p) − row(q)), `alone` (`p`), `aloneWith` (`p`, `q`), `roomCount` (`room`, `count`), `company` (`p`, `count`, `suspects`: p's room holds exactly `count` other people; with `suspects: true` none of them is the victim). `room` and `obj` accept a list for “X or Y” (with `neg`: neither); `room`, `row`, `col`, `on` and `beside` accept `"only": true` (nobody else there).
+Clue types (`t`): `room`, `row`, `col`, `on`, `beside` (person `p`), `sameRoom`, `adjacent`, `rowLess`, `colLess` (`p`, `q`; accept `"neg": true`), `rowDiff`, `colDiff` (`p`, `q`, `d` = row(p) − row(q)), `alone` (`p`), `aloneWith` (`p`, `q`), `roomCount` (`room`, `count`), `company` (`p`, `count`, `suspects`: p's room holds exactly `count` other people; with `suspects: true` none of them is the victim). `room` and `obj` accept a list for “X or Y” (with `neg`: neither); `room`, `row`, `col`, `on` and `beside` accept `"only": true` (nobody else there). `rowWith` / `colWith` (`p`, `obj`): in the same row / column as that object. `corner` / `edge` (`p`): a corner of, or a square against a wall of, the person's room; with `"of": "house"`, of the whole board.
 
 ## How a clue becomes a constraint
 
@@ -109,6 +122,8 @@ Anything that does not fit with certainty is listed as **not understood**; nothi
 | `row`, `col` | the squares of that row or column |
 | `on` | the squares holding the object |
 | `beside` | the squares next to one holding the object, in the same room |
+| `rowWith`, `colWith` | the squares in a row / column that holds the object |
+| `corner`, `edge` | the squares of a room with walls on two perpendicular sides / on at least one side (with `of: house`, the corners / border of the board) |
 
 Only walkable squares have variables.
 
@@ -161,6 +176,8 @@ flowchart LR
 - `core.js`: puzzle model: validation, LP generator, constraint search, clue checks and descriptions.
 - `parser.js`: rule-based clue interpreter (English and Spanish).
 - `latex.js`: the integer program as a symbolic LaTeX document.
+- `catalog.js`: furniture catalog (icons, names, whether they can be occupied, synonyms for the interpreter).
+- `analysis.js`: clue analysis (needed / redundant clues, minimal set of clashing clues).
 - `roster.js`: staff roster model.
 - `i18n.js`, `i18n.es.js`: language switch and Spanish translations.
 - `og.png`: preview image for links shared in messaging apps.

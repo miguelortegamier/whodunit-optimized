@@ -34,6 +34,17 @@ for(let it=0;it<iters;it++){
     else{S.push([`${name(p)} no estaba en la misma habitación que ${name(q)}.`,{t:'sameRoom',P:p,Q:q,neg:true}]);S.push([`${name(p)} was not in the same room as ${name(q)}.`,{t:'sameRoom',P:p,Q:q,neg:true}]);}
     if(W.nb(c).includes(d)){S.push([`${name(p)} estaba al lado de ${name(q)}.`,{t:'adjacent',P:p,Q:q}]);S.push([`${name(p)} was next to ${name(q)}.`,{t:'adjacent',P:p,Q:q}]);}
     const inRoom=T.filter(x=>x.r===c.r).length;
+    { // same row / column as an object, corners and walls (truth computed here, independently of core.js)
+      const objsInRow=[...new Set(W.cells.filter(e=>e.i===c.i&&e.o!=null).map(e=>e.o))], objsInCol=[...new Set(W.cells.filter(e=>e.j===c.j&&e.o!=null).map(e=>e.o))];
+      if(objsInRow.length){const o=pick(objsInRow);S.push([`${name(p)} estaba en la misma fila que ${art[obj(o)]||'una'} ${lcO(o)}.`,{t:'rowWith',P:p}]);}
+      if(objsInCol.length){const o=pick(objsInCol);S.push([`${name(p)} was in the same column as a ${lcO(o)}.`,{t:'colWith',P:p}]);}
+      const outRoom=(a,b)=>{const i=c.i+a,j=c.j+b;return i<0||j<0||i>=n||j>=n||P.cellRoom[i][j]!==c.r;};
+      if((outRoom(-1,0)||outRoom(1,0))&&(outRoom(0,-1)||outRoom(0,1))){S.push([`${name(p)} estaba en una esquina.`,{t:'corner',P:p}]);S.push([`${name(p)} was in a corner of the room.`,{t:'corner',P:p}]);}
+      else S.push([`${name(p)} no estaba en una esquina.`,{t:'corner',P:p}]);
+      if(outRoom(-1,0)||outRoom(1,0)||outRoom(0,-1)||outRoom(0,1))S.push([`${name(p)} estaba junto a una pared.`,{t:'edge',P:p}]);
+      if((c.i===0||c.i===n-1)&&(c.j===0||c.j===n-1))S.push([`${name(p)} was in a corner of the house.`,{t:'corner',P:p}]);
+      if(c.i===0||c.i===n-1||c.j===0||c.j===n-1)S.push([`${name(p)} estaba en el borde del tablero.`,{t:'edge',P:p}]); else S.push([`${name(p)} was not on the outer edge of the house.`,{t:'edge',P:p}]);
+    }
     { // alternatives and “only”
       const R=P.rooms.length, other=pick([...Array(R).keys()].filter(r=>r!==c.r)), two=rnd()<.5?[c.r,other]:[other,c.r];
       S.push([`${name(p)} estaba en ${pick(['la','el'])} ${lcR(two[0])} o en ${pick(['la','el'])} ${lcR(two[1])}.`,{t:'room',P:p}]);

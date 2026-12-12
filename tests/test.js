@@ -40,6 +40,16 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
   T({ t: 'on', p: 'Anna', obj: 'Rug', only: true }, 'Optimal');                  // nobody else on a rug
   T({ t: 'on', p: 'Diego', obj: 'Bed', only: true }, 'Optimal');
   T({ t: 'room', p: 'Diego', room: 'Bedroom', only: true }, 'Infeasible');        // Victor is there too
+  T({ t: 'rowWith', p: 'Elena', obj: 'Plant' }, 'Optimal');                      // the plant is in row 5
+  T({ t: 'rowWith', p: 'Anna', obj: 'Plant' }, 'Infeasible');
+  T({ t: 'colWith', p: 'Clara', obj: 'Table' }, 'Optimal');                      // tables in column 4
+  T({ t: 'colWith', p: 'Bruno', obj: 'Table' }, 'Infeasible');
+  T({ t: 'corner', p: 'Clara' }, 'Optimal');                                     // a corner of the bathroom
+  T({ t: 'corner', p: 'Clara', of: 'house' }, 'Infeasible');
+  T({ t: 'edge', p: 'Elena', of: 'house' }, 'Optimal');
+  T({ t: 'edge', p: 'Bruno', of: 'house' }, 'Infeasible');
+  T({ t: 'edge', p: 'Bruno' }, 'Infeasible');                                    // Bruno has kitchen squares on all four sides
+  T({ t: 'edge', p: 'Bruno', neg: true }, 'Optimal');
 })();
 
 // Staff roster model
@@ -87,10 +97,36 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
   const Latex = require('../latex.js');
   const all = [...P.clues, { t: 'adjacent', p: 'Bruno', q: 'Clara', neg: true }, { t: 'sameRoom', p: 'Anna', q: 'Bruno', neg: true }, { t: 'alone', p: 'Elena' },
     { t: 'aloneWith', p: 'Diego', q: 'Victor' }, { t: 'roomCount', room: 'Kitchen', count: 1 }, { t: 'rowLess', p: 'Anna', q: 'Elena' }, { t: 'colDiff', p: 'Clara', q: 'Anna', d: 1 },
-    { t: 'company', p: 'Diego', count: 1, suspects: false }, { t: 'on', p: 'Anna', obj: ['Rug', 'Chair'] }, { t: 'row', p: 'Anna', k: 1, only: true }, { t: 'room', p: 'Clara', room: ['Kitchen', 'Bathroom'], neg: true }];
+    { t: 'company', p: 'Diego', count: 1, suspects: false }, { t: 'on', p: 'Anna', obj: ['Rug', 'Chair'] }, { t: 'row', p: 'Anna', k: 1, only: true }, { t: 'room', p: 'Clara', room: ['Kitchen', 'Bathroom'], neg: true },
+    { t: 'rowWith', p: 'Elena', obj: 'Plant' }, { t: 'colWith', p: 'Clara', obj: ['Table', 'Bed'] }, { t: 'corner', p: 'Clara' }, { t: 'corner', p: 'Anna', of: 'house' }, { t: 'edge', p: 'Bruno' }, { t: 'edge', p: 'Elena', of: 'house', neg: true }];
   const m = Latex.build(Core.prepare({ ...P, clues: all }), { describe: Core.describe });
   const clues = m.sections.find(s => s.title === 'Clues').items;
   assert(clues.length === all.length && clues.every(it => it.math), 'latex: every clue type gets a formula');
   const strip = m.tex.replace(/\\[{}]/g, '');
   assert((strip.match(/{/g) || []).length === (strip.match(/}/g) || []).length && /\\begin{document}[\s\S]*\\end{document}/.test(m.tex), 'latex: the .tex document is well formed');
 }
+
+// Clue analysis: needed / redundant clues and a minimal set of clashing clues
+(async () => {
+  const A = require('../analysis.js'), h = await highs();
+  const solve = async (clues, cuts = []) => {
+    const W = Core.prepare({ ...P, clues }), r = h.solve(Core.buildLP(W, cuts));
+    return r.Status === 'Optimal' ? { ok: true, sol: Core.parseSol(W, r) } : { ok: false };
+  };
+  const W = Core.prepare(P), first = Core.parseSol(W, h.solve(Core.buildLP(W)));
+  const nec = await A.necessity(P.clues, first, solve);
+  for (const x of nec) {
+    // check the verdict directly: without the clue, the constraint search finds 1 solution (redundant) or more (needed)
+    const n = Core.solveCP(Core.prepare({ ...P, clues: P.clues.filter((_, i) => i !== x.k) }), 2).sols.length;
+    assert(x.needed === (n > 1), `analysis: clue ${x.k + 1} is ${x.needed ? 'needed' : 'redundant'} (${n} solution(s) without it)`);
+  }
+  const bad = [...P.clues, { t: 'col', p: 'Anna', k: 2 }, { t: 'row', p: 'Elena', k: 1 }];
+  const c = await A.conflict(bad, solve);
+  const core = c.core.map(i => bad[i]);
+  assert(!c.rulesAlone && !(await solve(core)).ok, 'analysis: the clashing clues found are infeasible together');
+  let minimal = true; for (let i = 0; i < core.length; i++) if (!(await solve(core.filter((_, j) => j !== i))).ok) minimal = false;
+  assert(minimal && core.length >= 2, `analysis: the set is minimal (${core.length} clues): dropping any one makes it solvable`);
+  const blocked = { ...P, cellObj: P.cellObj.map((r, i) => r.map((x, j) => i === 0 ? 3 : x)) }; // a whole row of tables
+  const c2 = await A.conflict(P.clues, async cl => { const W2 = Core.prepare({ ...blocked, clues: cl }); return { ok: h.solve(Core.buildLP(W2)).Status === 'Optimal' }; });
+  assert(c2.rulesAlone, 'analysis: an impossible board is reported as such, not blamed on the clues');
+})();

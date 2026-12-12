@@ -19,7 +19,8 @@ The site is bilingual: **English** (source language) and **Spanish**. Every chan
 
 ## Other conventions
 
-- No build step: plain HTML, CSS and JavaScript served by GitHub Pages. HiGHS loads from `cdn.jsdelivr.net/npm/highs@1.16.0`.
-- `core.js` (puzzle model), `parser.js` (rule-based clue interpreter, English and Spanish), `latex.js` (symbolic LaTeX model), `roster.js` (staff roster model) stay free of page code, so the Node tests can use them. A new clue type must be added to all of them: core (LP, check, both descriptions), parser, latex, the lab help and AI prompt, the README, and the tests.
+- No build step: plain HTML, CSS and JavaScript served by GitHub Pages. HiGHS loads from `cdn.jsdelivr.net/npm/highs@1.16.0` and KaTeX from `cdn.jsdelivr.net/npm/katex@0.16.47`.
+- A new catalog object needs an icon, its English name with a Spanish entry in `i18n.es.js`, and synonyms in both languages that are not room names.
+- `core.js` (puzzle model), `parser.js` (rule-based clue interpreter, English and Spanish), `latex.js` (symbolic LaTeX model), `catalog.js` (furniture catalog), `analysis.js` (clue analysis), `roster.js` (staff roster model) stay free of page code, so the Node tests can use them. A new clue type must be added to all of them: core (LP, check, both descriptions), parser, latex, the lab help and AI prompt, the README, and the tests.
 - Commit as the repository owner, with a clear message, and push to `main` (GitHub Pages publishes it).
 - Keep the disclaimer in the footer of both pages: Murdoku™ is a trademark of Digivoid Studios Inc.; this site is independent, non-commercial and educational, and links to murdoku.com.

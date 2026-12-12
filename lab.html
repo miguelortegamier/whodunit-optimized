@@ -90,6 +90,20 @@ main{max-width:1240px;margin:auto;padding:34px 20px 60px;display:grid;grid-templ
 .case span{font-size:13px;color:var(--mute)}
 .case button{min-height:40px;padding:0 12px}
 @media(max-width:520px){.case{grid-template-columns:minmax(0,1fr) auto auto}.case .dl{display:none}}
+.catalog{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;background:var(--panel)}
+.catalog h4{font-size:14px;margin:6px 0;color:var(--mute);font-weight:600}
+.catalog .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;margin-bottom:8px}
+.catalog button{min-height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:14px;border-color:var(--line);justify-content:flex-start;text-align:left}
+.catalog button svg{width:22px;height:22px;flex:none}
+.catalog button.have{border-color:var(--ink);background:var(--bg)}
+.catalog button.block svg{opacity:.75}
+.anal{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.anal .anh{font-size:17px;margin:0 0 6px}
+.anl{list-style:none;padding:0;margin:8px 0}
+.anl li{padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;margin-right:4px}
+.tag.need{background:var(--red);color:#fff}
+.tag.red{background:var(--line);color:var(--ink)}
 .linkbtn{background:none;border:0;min-height:0;padding:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}
 .mini{font-size:14px;color:var(--mute)}
 .chk{display:inline-flex;gap:6px;align-items:center;font-size:14px;white-space:nowrap}
@@ -133,7 +147,8 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
       <div id="rooms" class="list"></div>
     </div>
     <div class="group" id="gObjs">
-      <h3><span data-t>Objects</span> <button id="addObj" data-t>+ Add</button></h3>
+      <h3><span data-t>Objects</span> <span class="row" style="gap:6px"><button id="openCatalog" aria-expanded="false" data-t>+ From the catalog</button><button id="addObj" data-t>+ Add</button></span></h3>
+      <div id="catalog" class="catalog" hidden></div>
       <p class="mini" style="margin:0 0 8px" data-t>With the object brush, tap a square to place the chosen object; tap again to remove it.</p>
       <div id="objs" class="list"></div>
     </div>
@@ -208,7 +223,7 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
       <details><summary data-t>Edit constraints as JSON</summary>
         <textarea id="clueJson" spellcheck="false" style="font:13px/1.45 ui-monospace,monospace;min-height:200px"></textarea>
         <div class="row" style="margin-top:8px"><button id="applyClues" data-t>Apply</button><span id="clueJsonMsg" class="mini"></span></div>
-        <p class="mini" data-t="html">Types: <code>room</code>, <code>row</code>, <code>col</code>, <code>on</code>, <code>beside</code> (person p), <code>sameRoom</code>, <code>adjacent</code>, <code>rowLess</code>, <code>colLess</code> (p and q; accept <code>"neg": true</code>), <code>rowDiff</code>/<code>colDiff</code> (p, q, d = row(p) − row(q)), <code>alone</code> (p), <code>aloneWith</code> (p, q), <code>roomCount</code> (room, count), <code>company</code> (p, count, <code>suspects: true</code> if they are suspects, so not the victim). <code>room</code> and <code>obj</code> accept a list for “X or Y” (with <code>neg</code>: “neither X nor Y”); <code>room</code>, <code>row</code>, <code>col</code>, <code>on</code> and <code>beside</code> accept <code>"only": true</code> (nobody else is there).</p>
+        <p class="mini" data-t="html">Types: <code>room</code>, <code>row</code>, <code>col</code>, <code>on</code>, <code>beside</code> (person p), <code>sameRoom</code>, <code>adjacent</code>, <code>rowLess</code>, <code>colLess</code> (p and q; accept <code>"neg": true</code>), <code>rowDiff</code>/<code>colDiff</code> (p, q, d = row(p) − row(q)), <code>alone</code> (p), <code>aloneWith</code> (p, q), <code>roomCount</code> (room, count), <code>company</code> (p, count, <code>suspects: true</code> if they are suspects, so not the victim). <code>room</code> and <code>obj</code> accept a list for “X or Y” (with <code>neg</code>: “neither X nor Y”); <code>room</code>, <code>row</code>, <code>col</code>, <code>on</code> and <code>beside</code> accept <code>"only": true</code> (nobody else is there). Also <code>rowWith</code>, <code>colWith</code> (p, obj: in the same row or column as that object), <code>corner</code> and <code>edge</code> (p; a corner, or a square against a wall, of the person's room; with <code>"of": "house"</code>, of the whole board).</p>
       </details>
     </div>
   </div>
@@ -241,25 +256,15 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
 
 <script src="i18n.es.js"></script>
 <script src="i18n.js"></script>
+<script src="catalog.js"></script>
 <script src="core.js"></script>
 <script src="parser.js"></script>
 <script src="latex.js"></script>
+<script src="analysis.js"></script>
 <script>
 {
 const SAMPLE = {"n": 6, "rooms": [{"name": "Living room", "color": "#f4c95d"}, {"name": "Kitchen", "color": "#8fd1b4"}, {"name": "Bedroom", "color": "#b9a7e8"}, {"name": "Bathroom", "color": "#8cc6ef"}, {"name": "Garden", "color": "#a8d672"}], "objectTypes": [{"name": "Chair", "occ": true, "icon": "chair"}, {"name": "Rug", "occ": true, "icon": "rug"}, {"name": "Bed", "occ": true, "icon": "bed"}, {"name": "Table", "occ": false, "icon": "table"}, {"name": "Plant", "occ": false, "icon": "plant"}, {"name": "Bookshelf", "occ": false, "icon": "shelf"}], "cellRoom": [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [2, 2, 3, 3, 1, 1], [2, 2, 3, 3, 4, 4], [2, 2, 4, 4, 4, 4], [2, 2, 4, 4, 4, 4]], "cellObj": [[null, 1, 1, 3, null, null], [5, null, null, 3, null, null], [5, null, null, null, null, 0], [null, null, null, null, 0, null], [null, 2, null, null, 4, null], [null, 2, null, null, null, null]], "people": [{"name": "Anna"}, {"name": "Bruno"}, {"name": "Clara"}, {"name": "Diego"}, {"name": "Elena"}, {"name": "Victor"}], "victim": 5, "clues": [{"t": "on", "p": "Anna", "obj": "Rug", "src": "Anna was standing on a rug."}, {"t": "beside", "p": "Bruno", "obj": "Table", "src": "Bruno was beside a table."}, {"t": "room", "p": "Clara", "room": "Bathroom", "src": "Clara was in the bathroom."}, {"t": "on", "p": "Diego", "obj": "Bed", "src": "Diego was lying on a bed."}, {"t": "beside", "p": "Elena", "obj": "Plant", "src": "Elena was next to a plant."}], "clueText": "Anna was standing on a rug.\nBruno was beside a table.\nClara was in the bathroom.\nDiego was lying on a bed.\nElena was next to a plant."};
-const ICONS = {
-  chair:'<path d="M7 3v9h10V3M6 12h12v3H6zM7 15v6M17 15v6"/>',
-  rug:'<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M7 8h10v8H7zM2 7h2M2 12h2M2 17h2M20 7h2M20 12h2M20 17h2"/>',
-  bed:'<path d="M3 19V7M3 14h18v5M21 14v-2a2 2 0 0 0-2-2h-8v4M6 13a2 2 0 1 0 0-.1"/>',
-  table:'<path d="M3 9h18M5 9v11M19 9v11M3 9l2-3h14l2 3"/>',
-  plant:'<path d="M8 14h8l-1 7H9zM12 14V8M12 8c-3 0-5-2-5-5 3 0 5 2 5 5M12 11c1-3 4-4 6-3-1 3-4 4-6 3"/>',
-  shelf:'<rect x="5" y="3" width="14" height="18"/><path d="M5 9h14M5 15h14M8 6v3M11 12v3M9 18v3"/>',
-  tv:'<rect x="3" y="5" width="18" height="12" rx="1"/><path d="M8 21h8M12 17v4"/>',
-  car:'<path d="M3 16v-4l2-5h14l2 5v4zM3 16v3h3v-3M18 16v3h3v-3"/><circle cx="7" cy="13" r="1"/><circle cx="17" cy="13" r="1"/>',
-  water:'<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',
-  box:'<rect x="4" y="4" width="16" height="16" rx="2"/>'
-};
-const ICON_ES = {chair:'chair',rug:'rug',bed:'bed',table:'table',plant:'plant',shelf:'shelf',tv:'TV',car:'car',water:'puddle',box:'generic'};
+const ICONS = Catalog.ICONS; // shared with the clue interpreter (catalog.js)
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]||ICONS.box}</svg>`;
 const PALETTE = ['#f4c95d','#8fd1b4','#b9a7e8','#8cc6ef','#a8d672','#f2a07b','#e9a3c9','#c7c2b4','#7fd3d8','#f7e37a'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -353,7 +358,7 @@ function renderSide() {
   $('objs').innerHTML = P.objectTypes.map((o, k) => `<div class="item ${mode === 'obj' && k === selObj ? 'sel' : ''}">
     <button class="sw" data-selobj="${k}" style="${o.occ ? '' : 'background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.13) 0 3px,transparent 3px 8px);'}background-color:#eceae4" aria-label="${t('Place {x}', { x: esc(o.name) })}">${svg(o.icon)}</button>
     <span class="row" style="gap:6px"><input value="${esc(o.name)}" data-oname="${k}" aria-label="${t('Object name')}" style="flex:1 1 90px">
-    <select data-oicon="${k}" aria-label="${t('Icon')}">${Object.keys(ICONS).map(x => `<option value="${x}" ${x === o.icon ? 'selected' : ''}>${t(ICON_ES[x])}</option>`).join('')}</select></span>
+    <select data-oicon="${k}" aria-label="${t('Icon')}">${Catalog.ITEMS.map(x => `<option value="${x.icon}" ${x.icon === o.icon ? 'selected' : ''}>${t(x.name)}</option>`).join('')}</select></span>
     <label class="chk"><input type="checkbox" data-oocc="${k}" ${o.occ ? 'checked' : ''}> ${t('walkable')}</label>
     <button class="x" data-delobj="${k}" aria-label="${t('Delete')}">×</button></div>`).join('');
   $('people').innerHTML = P.people.map((p, k) => `<div class="item" style="grid-template-columns:44px minmax(0,1fr) auto 44px">
@@ -386,6 +391,24 @@ document.querySelector('.panel').addEventListener('change', e => {
   dirty();
 });
 $('addRoom').onclick = () => { P.rooms.push({ name: t('Room {n}', { n: P.rooms.length + 1 }), color: PALETTE[P.rooms.length % PALETTE.length] }); selRoom = P.rooms.length - 1; mode = 'room'; setMode('room'); dirty(); };
+
+// ---------- furniture catalog ----------
+function renderCatalog() {
+  const box = $('catalog'); if (box.hidden) return;
+  const have = new Set(P.objectTypes.map(o => o.icon));
+  const btn = x => `<button class="${have.has(x.icon) ? 'have' : ''} ${x.occ ? '' : 'block'}" data-cat="${x.icon}" aria-label="${t(have.has(x.icon) ? 'Use {x} as the brush' : 'Add {x} to this board', { x: t(x.name) })}">${svg(x.icon)}<span>${t(x.name)}</span></button>`;
+  box.innerHTML = `<h4>${t('Can be occupied')}</h4><div class="cgrid">${Catalog.ITEMS.filter(x => x.occ).map(btn).join('')}</div>` +
+    `<h4>${t('Blocks the square')}</h4><div class="cgrid">${Catalog.ITEMS.filter(x => !x.occ).map(btn).join('')}</div>` +
+    `<p class="mini" style="margin:0">${t('Pick an object to add it to this board and paint with it. Whether it can be occupied can be changed afterwards with “walkable”. The clue interpreter already knows its usual names in English and Spanish.')}</p>`;
+}
+$('openCatalog').onclick = () => { const b = $('catalog'); b.hidden = !b.hidden; $('openCatalog').setAttribute('aria-expanded', !b.hidden); renderCatalog(); };
+$('catalog').onclick = e => {
+  const b = e.target.closest('[data-cat]'); if (!b) return;
+  const x = Catalog.byIcon[b.dataset.cat];
+  let k = P.objectTypes.findIndex(o => o.icon === x.icon);
+  if (k < 0) { P.objectTypes.push({ name: t(x.name), occ: x.occ, icon: x.icon }); k = P.objectTypes.length - 1; }
+  selObj = k; setMode('obj'); dirty();
+};
 $('addObj').onclick = () => { P.objectTypes.push({ name: t('Object {n}', { n: P.objectTypes.length + 1 }), occ: false, icon: 'box' }); selObj = P.objectTypes.length - 1; setMode('obj'); dirty(); };
 $('fitPeople').onclick = () => {
   while (P.people.length < P.n) P.people.push({ name: t('Person {n}', { n: P.people.length + 1 }) });
@@ -518,7 +541,7 @@ $('applyClues').onclick = () => { try { const c = JSON.parse($('clueJson').value
 
 let samplerP = null;
 const PROV = {
-  rules: { help: 'Built-in rules for the usual clue patterns, in English or Spanish: on / beside an object, in a room, row or column, north / south / east / west of someone, next to, same or different room, alone, alone with, with another suspect, the only one on / in…, one room or another, nobody in a room. Instant, offline and free. Anything it does not understand is listed so you can rephrase it, write it as JSON, or let an AI handle it.' },
+  rules: { help: 'Built-in rules for the usual clue patterns, in English or Spanish: on / beside an object, in a room, row or column, north / south / east / west of someone, next to, same or different room, alone, alone with, with another suspect, the only one on / in…, one room or another, in the same row or column as an object, in a corner, against a wall, nobody in a room. Instant, offline and free. Anything it does not understand is listed so you can rephrase it, write it as JSON, or let an AI handle it.' },
   claude: { help: 'Uses Claude directly, because this page is open inside claude.ai. No key needed.' },
   pollinations: { model: 'openai', key: 'optional key (sk_… or pk_…)',
     help: 'Free and open source. Works without a key at a low rate (about one request every few seconds, shared per network), so a whole class on one wifi may hit the limit. A key from <a href="https://enter.pollinations.ai" target="_blank" rel="noopener">enter.pollinations.ai</a> raises it.' },
@@ -608,6 +631,8 @@ Constraint types (add "src" with the original sentence, and "neg": true to negat
 - {"t":"aloneWith","p":P,"q":Q} P and Q were alone together in the same room
 - {"t":"roomCount","room":R,"count":k} room R held exactly k people ("R was empty" → 0)
 - "room" and "obj" may be a list for alternatives: "P was in X or Y" → {"t":"room","p":P,"room":[X,Y]}; with "neg": true it means neither
+- {"t":"rowWith","p":P,"obj":O} / {"t":"colWith",...} P was in the same row / column as an object O (anywhere in that line)
+- {"t":"corner","p":P} P was in a corner of their room; {"t":"edge","p":P} P was against a wall of their room; add "of":"house" for the corners or outer edge of the whole house (neg allowed)
 - add "only": true to room, row, col, on or beside when nobody else was there ("P was the only person sitting on a chair" → {"t":"on","p":P,"obj":"Chair","only":true})
 - {"t":"company","p":P,"count":k,"suspects":true|false} P's room held exactly k other people besides P ("P was in the hall with another suspect" → a room constraint plus company with count 1 and suspects true; suspects true means none of them is the victim)
 
@@ -649,9 +674,8 @@ let highsP = null;
 const CDN = 'https://cdn.jsdelivr.net/npm/highs@1.16.0/build/';
 const loadScript = src => new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => { sc.remove(); ko(new Error(t('could not load {src}', { src }))); }; document.body.appendChild(sc); });
 const loadHighs = () => highsP ||= (async () => {
-  let base = '';
-  try { await loadScript('highs.js'); } catch (e) { base = CDN; await loadScript(CDN + 'highs.js'); }
-  return Module({ locateFile: f => base + f });
+  try { await loadScript(CDN + 'highs.js'); } catch (e) { highsP = null; throw e; }
+  return Module({ locateFile: f => CDN + f });
 })();
 const setEngine = e => { engine = e; $('eLP').setAttribute('aria-pressed', e === 'lp'); $('eCP').setAttribute('aria-pressed', e === 'cp'); };
 $('eLP').onclick = () => setEngine('lp'); $('eCP').onclick = () => setEngine('cp');
@@ -671,6 +695,7 @@ function renderResult() {
   if (!sols.length) {
     out.innerHTML = `<div class="stat"><div><b>${esc(t(R.status))}</b><span>${t('status')}</span></div><div><b>${fmt(R.ms)}</b><span>${t('time')}</span></div></div>
     <div class="msg bad">${t('No arrangement satisfies every clue. Check the scene (too many blocked squares? rooms painted right?) and how the clues were translated.')}</div>`;
+    out.insertAdjacentHTML('beforeend', analysisHTML('clash'));
     return;
   }
   const mk = s => P.people.map((p, k) => `<tr><td>${esc(p.name)}${k === P.victim ? ' ' + t('(victim)') : ''}</td><td>${esc(P.rooms[s[k].r]?.name)}</td><td>${where(s[k])}</td></tr>`).join('');
@@ -683,6 +708,7 @@ function renderResult() {
     ${u === 'otra' ? `<div class="msg bad">${t('There is at least one other solution: clues are missing or one was mistranslated.')} <button id="flip" style="margin-left:6px">${shown ? t('Show the first') : t('Show the other')}</button></div>` : ''}
     ${u === 'limite' ? `<div class="msg">${t('The search hit its node limit before confirming uniqueness; use the integer program.')}</div>` : ''}
     <div class="scroll" style="margin-top:12px"><table style="width:100%;border-collapse:collapse" class="sol"><thead><tr><th>${t('Person')}</th><th>${t('Room')}</th><th>${t('Position')}</th></tr></thead><tbody id="solBody">${mk(sols[shown])}</tbody></table></div>`;
+  if (u === 'unica') out.insertAdjacentHTML('beforeend', analysisHTML('need'));
   const fl = $('flip');
   if (fl) fl.onclick = () => { shown = 1 - shown; renderResult(); renderBoard(); };
 }
@@ -721,6 +747,49 @@ $('go').onclick = async () => {
   R = { sols, status, ms, u, nodes, engine, lp: true, nv, nc };
   renderBoard(); renderResult();
 };
+
+// ---------- clue analysis (analysis.js): needed / redundant clues, and clashing clues ----------
+// R.an = { kind: 'need' | 'clash', busy, at, of, res }
+async function solveWith(clues, cuts = []) {
+  const W = Core.prepare({ ...P, clues });
+  if (W.errors.length) return { ok: null };
+  let h = null; try { h = await loadHighs(); } catch (e) {}
+  if (h) { const r = h.solve(Core.buildLP(W, cuts)); return r.Status === 'Optimal' ? { ok: true, sol: Core.parseSol(W, r) } : r.Status === 'Infeasible' ? { ok: false } : { ok: null }; }
+  // without HiGHS: the constraint search, skipping the solutions excluded by the cuts
+  const same = (a, b) => a.every((c, p) => c.i === b[p].i && c.j === b[p].j);
+  const r = Core.solveCP(W, cuts.length + 1), s = r.sols.find(x => !cuts.some(c => same(x, c)));
+  return s ? { ok: true, sol: s } : r.complete ? { ok: false } : { ok: null };
+}
+function analysisHTML(kind) {
+  if (!P.clues.length) return '';
+  const a = R.an && R.an.kind === kind ? R.an : null;
+  const head = `<h3 class="anh">${t('Clue analysis')}</h3>`;
+  const btn = kind === 'need' ? t('Which clues are needed?') : t('Which clues clash?');
+  const intro = kind === 'need'
+    ? t('Removes one clue at a time and solves again, forbidding this solution: if another one appears, the clue was needed.')
+    : t('Looks for a smallest set of clues that cannot all be true together, by dropping clues while the model stays infeasible.');
+  if (!a) return `<div class="anal">${head}<p class="mini">${intro}</p><button data-an="${kind}">${btn}</button></div>`;
+  if (a.busy) return `<div class="anal">${head}<p>${t('Checking clue {k} of {n}…', { k: a.at, n: a.of })}</p></div>`;
+  const line = (k, tag, cls) => `<li><span class="tag ${cls}">${tag}</span> <b>${k + 1}.</b> ${esc(Core.describe(P.clues[k], I18n.lang))}</li>`;
+  if (kind === 'need') {
+    const need = a.res.filter(x => x.needed === true).length, red = a.res.filter(x => x.needed === false);
+    return `<div class="anal">${head}<p>${t('{a} of {n} clues are needed; {b} are redundant.', { a: need, n: a.res.length, b: red.length })}</p>
+      <ul class="anl">${a.res.map(x => line(x.k, x.needed === true ? t('needed') : x.needed === false ? t('redundant') : '?', x.needed === true ? 'need' : 'red')).join('')}</ul>
+      ${red.length > 1 ? `<p class="mini">${t('Each clue is tested on its own: removing two redundant clues at once may leave more than one solution.')}</p>` : ''}</div>`;
+  }
+  if (a.res.rulesAlone) return `<div class="anal">${head}<div class="msg bad">${t('Even with no clues at all there is no solution, so the problem is the board: check the blocked squares, the rooms and the number of people, and that the victim can share a room with someone.')}</div></div>`;
+  return `<div class="anal">${head}<p>${t('These {k} clues cannot all be true at the same time. Remove or correct any one of them and the case has a solution:', { k: a.res.core.length })}</p>
+    <ul class="anl">${a.res.core.map(k => line(k, t('clashes'), 'need')).join('')}</ul>
+    ${a.res.unknown ? `<p class="mini">${t('The search could not finish every check, so the set may not be the smallest.')}</p>` : ''}</div>`;
+}
+$('result').addEventListener('click', async e => {
+  const b = e.target.closest('[data-an]'); if (!b || !R) return;
+  const kind = b.dataset.an, mine = R;
+  R.an = { kind, busy: true, at: 0, of: P.clues.length }; renderResult();
+  const progress = (k, n) => { if (R === mine) { R.an.at = k; R.an.of = n; renderResult(); } };
+  const res = kind === 'need' ? await Analysis.necessity(P.clues, R.sols[0], solveWith, progress) : await Analysis.conflict(P.clues, solveWith, progress);
+  if (R === mine) { R.an = { kind, res }; renderResult(); }
+});
 $('copyLP').onclick = e => copy($('lp').textContent, e.target);
 // ---------- the model in symbolic LaTeX ----------
 const KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/';
@@ -757,7 +826,7 @@ $('downloadTex').onclick = () => {
 
 addEventListener('resize', () => { const b = $('board'); b.style.setProperty('--tf', Math.max(8, Math.min(17, b.clientWidth / P.n * 0.36)).toFixed(1) + 'px'); });
 
-function renderAll() { renderBoard(); renderSide(); renderClues(); showProv(); renderLibrary(); if (!result) R = null; renderResult(); renderTex(); }
+function renderAll() { renderBoard(); renderSide(); renderCatalog(); renderClues(); showProv(); renderLibrary(); if (!result) R = null; renderResult(); renderTex(); }
 document.querySelectorAll('a[href="index.html"]').forEach(a => a.addEventListener('click', () => { a.href = 'index.html?lang=' + I18n.lang; }));
 // if the board still holds the untouched example (not a saved case), swap it for the example in the new language
 let sampleSnap = JSON.stringify(sample());

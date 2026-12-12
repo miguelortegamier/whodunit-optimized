@@ -11,7 +11,9 @@ const ClueParser = (() => {
     'the an and or of to in on at by as is it be he we us so up if my no do go me').split(' '));
   const has = (s, re) => re.test(s);
 
-  // furniture synonyms, keyed by icon name
+  // the furniture catalog (icons and synonyms): global in the page, required in Node
+  const CAT = typeof Catalog !== 'undefined' ? Catalog : (typeof require !== 'undefined' ? require('./catalog.js') : { synonyms: () => [] });
+  // broad families of words, used when the board has no more specific object (see lookups)
   const OBJ_SYN = {
     chair: ['chair', 'chairs', 'seat', 'stool', 'armchair', 'silla', 'sillas', 'asiento', 'taburete', 'sillon'],
     rug: ['rug', 'rugs', 'carpet', 'mat', 'alfombra', 'alfombras', 'felpudo'],
@@ -52,9 +54,13 @@ const ClueParser = (() => {
       if (w.length > 1 && w[w.length - 1] === 'room') keys.push(w.slice(0, -1).join(' '));
       return { k, keys };
     });
+    // an object is found by its name, then by the catalog synonyms of its icon; the broad families of OBJ_SYN only
+    // apply to words no other object of the board claims (on a board with an armchair, “sillon” means the armchair)
+    const plur = w => [w, w + 's', w + 'es'];
+    const own = P.objectTypes.map(o => new Set([...plur(norm(o.name)), ...CAT.synonyms(o.icon).flatMap(plur)]));
     const objs = P.objectTypes.map((o, k) => {
-      const n = norm(o.name);
-      return { k, keys: [...new Set([n, n + 's', n + 'es', ...(OBJ_SYN[o.icon] || [])])] };
+      const extra = (OBJ_SYN[o.icon] || []).flatMap(plur).filter(w => !own.some((s, h) => h !== k && s.has(w)));
+      return { k, keys: [...new Set([...own[k], ...extra])] };
     });
     return { people, rooms, objs };
   }
@@ -159,13 +165,24 @@ const ClueParser = (() => {
     const r = has(s, ROW) ? lineIndex(s, ROW, n) : null, c = has(s, COL) ? lineIndex(s, COL, n) : null;
     if (r != null) out.push({ t: 'row', p, k: r, ...(neg ? { neg: true } : {}), src });
     if (c != null) out.push({ t: 'col', p, k: c, ...(neg ? { neg: true } : {}), src });
-    if (/\bcorner|esquina\b/.test(s) || /\b(edge|border|borde)\b/.test(s)) return null; // not modelled: leave for the AI / JSON
     // several rooms or objects: only as alternatives (“in X or Y”, “neither X nor Y”); anything else is too ambiguous
     const alt = /\b(o|u|or|either|ni|nor|neither)\b/.test(s);
     if ((obs.length > 1 || rms.length > 1) && !alt) return null;
     const one = (list, names) => list.length > 1 ? list.map(k => names[k].name) : names[list[0]].name;
     // “the only person sitting on a chair”: nobody else is there
     const only = !neg && (/\b(only|la unica|el unico|unic[oa]|unicamente|nadie mas|no one else|nobody else)\b/.test(s) || /^(solo|solamente)\b/.test(s));
+    const mods = { ...(neg ? { neg: true } : {}), ...(only ? { only: true } : {}) };
+    // “in the same row / column as a plant”
+    const sameRow = /\b(same row as|misma fila que)\b/.test(s), sameCol = /\b(same column as|misma columna que)\b/.test(s);
+    if ((sameRow || sameCol) && obs.length && !(sameRow && sameCol))
+      return [{ t: sameRow ? 'rowWith' : 'colWith', p, obj: one(obs, P.objectTypes), ...mods, src }, ...(rms.length ? [{ t: 'room', p, room: one(rms, P.rooms), src }] : [])];
+    // corners and walls: of the room by default; of the whole board when the house, board or outside is mentioned
+    const corner = /\b(corner|corners|esquina|esquinas|rincon)\b/.test(s), edge = /\b(edge|border|wall|walls|borde|pared|paredes|muro)\b/.test(s);
+    if (corner || edge) {
+      if (obs.length || (corner && edge)) return null; // e.g. “the corner by the piano”: leave it to a person or an AI
+      const house = /\b(house|board|map|grid|outer|outside|exterior|casa|tablero|mapa|plano|cuadricula)\b/.test(s);
+      return [...out, { t: corner ? 'corner' : 'edge', p, ...(house ? { of: 'house' } : {}), ...mods, src }, ...(rms.length ? [{ t: 'room', p, room: one(rms, P.rooms), src }] : [])];
+    }
     if (obs.length) {
       const o = P.objectTypes[obs[0]];
       const beside = has(s, BESIDE), on = has(s, ON);

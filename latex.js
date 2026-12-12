@@ -46,7 +46,11 @@ const Latex = (() => {
         else if (c.t === 'row') def = `\\{c\\in\\mathcal{C}: i_c=${c.k}\\}`;
         else if (c.t === 'col') def = `\\{c\\in\\mathcal{C}: j_c=${c.k}\\}`;
         else if (c.t === 'on') def = `\\{c\\in\\mathcal{C}: \\text{obj}(c)\\in\\{${c.Os.map(o => txt(P.objectTypes[o].name)).join(',')}\\}\\}`;
-        else def = `\\{c\\in\\mathcal{C}: \\exists c'\\in\\mathcal{N}(c),\\ \\text{obj}(c')\\in\\{${c.Os.map(o => txt(P.objectTypes[o].name)).join(',')}\\}\\}`;
+        else if (c.t === 'beside') def = `\\{c\\in\\mathcal{C}: \\exists c'\\in\\mathcal{N}(c),\\ \\text{obj}(c')\\in\\{${c.Os.map(o => txt(P.objectTypes[o].name)).join(',')}\\}\\}`;
+        else if (c.t === 'rowWith') def = `\\{c\\in\\mathcal{C}: \\exists c',\\ i_{c'}=i_c,\\ \\text{obj}(c')\\in\\{${c.Os.map(o => txt(P.objectTypes[o].name)).join(',')}\\}\\}`;
+        else if (c.t === 'colWith') def = `\\{c\\in\\mathcal{C}: \\exists c',\\ j_{c'}=j_c,\\ \\text{obj}(c')\\in\\{${c.Os.map(o => txt(P.objectTypes[o].name)).join(',')}\\}\\}`;
+        else if (c.t === 'corner') def = c.of === 'house' ? `\\{c\\in\\mathcal{C}: i_c\\in\\{1,n\\},\\ j_c\\in\\{1,n\\}\\}` : `\\{c\\in\\mathcal{C}: \\text{${esc(t('a wall above or below, and to the left or right'))}}\\}`;
+        else def = c.of === 'house' ? `\\{c\\in\\mathcal{C}: i_c\\in\\{1,n\\}\\ \\text{${esc(t('or'))}}\\ j_c\\in\\{1,n\\}\\}` : `\\{c\\in\\mathcal{C}: \\text{${esc(t('at least one side against a wall'))}}\\}`;
         lines.push(`${S}=${def}`);
         lines.push(`\\sum_{c\\in ${S}} ${x(p)}=${neg ? 0 : 1}`);
         if (c.only && !neg) lines.push(`\\sum_{q\\ne ${nm(p)}}\\ \\sum_{c\\in ${S}} x_{q,c}=0`);

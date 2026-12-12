@@ -37,7 +37,7 @@ for (const page of PAGES) {
 // 2. t('…') literals in the code
 {
   const miss = [];
-  for (const f of [...PAGES, 'core.js', 'parser.js', 'roster.js', 'latex.js']) {
+  for (const f of [...PAGES, 'core.js', 'parser.js', 'roster.js', 'latex.js', 'catalog.js']) {
     const src = fs.readFileSync(path.join(root, f), 'utf8');
     for (const m of src.matchAll(/\bt\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)) {
       const k = m[2].replace(/\\n/g, '\n').replace(/\\(['"\\])/g, '$1');
@@ -45,6 +45,14 @@ for (const page of PAGES) {
     }
   }
   report(!miss.length, "every t('…') text in the code has a Spanish translation", miss);
+}
+
+// 2b. the furniture catalog: every name translated, every icon drawn
+{
+  const Catalog = require('../catalog.js');
+  const miss = Catalog.ITEMS.filter(x => !(x.name in ES)).map(x => x.name);
+  report(!miss.length, 'catalog.js: every object name has a Spanish translation', miss);
+  report(Catalog.ITEMS.every(x => Catalog.ICONS[x.icon]), 'catalog.js: every object has an icon', Catalog.ITEMS.filter(x => !Catalog.ICONS[x.icon]).map(x => x.icon));
 }
 
 // 3. render each page in Spanish, use it a little, and look for English that slipped through
@@ -112,7 +120,11 @@ const check = {};
     d.querySelector('[data-tab="solve"]').click();
     d.getElementById('eCP').click(); d.getElementById('go').click();
     await new Promise(r => setTimeout(r, 200));
+    const an = d.querySelector('[data-an="need"]'); if (an) { an.click(); await new Promise(r => setTimeout(r, 1500)); }
+    check.analysis = (d.querySelector('.anal') || {}).textContent || '';
     d.querySelector('[data-tab="board"]').click();
+    d.getElementById('openCatalog').click(); d.querySelector('#catalog [data-cat="fridge"]').click();
+    check.fridge = [...d.querySelectorAll('[data-oname]')].map(i => i.value).includes('Nevera');
     // my cases: save, change, open, delete and undo
     const name = d.getElementById('caseName'); name.value = 'Caso de prueba'; name.dispatchEvent(new w.Event('input'));
     d.getElementById('saveCase').click();
@@ -124,6 +136,8 @@ const check = {};
     check.saved = w.JSON.parse(w.localStorage.getItem('whodunit-lab-cases') || '[]').map(c => c.name);
     check.list = list.textContent;
   });
+  report(/imprescindibles/.test(check.analysis), 'lab.html: the clue analysis runs and reports in Spanish', [check.analysis.slice(0, 100)]);
+  report(check.fridge, 'lab.html: the catalog adds an object, named in Spanish', []);
   report(check.saved.length === 1 && check.saved[0] === 'Caso de prueba' && /Caso de prueba/.test(check.list), 'lab.html: “My cases” saves, deletes and restores a case', [check.saved, check.list.slice(0, 120)]);
   report(lab.lang === 'es' && !lab.errors.length, 'lab.html runs in Spanish without errors', lab.errors);
   report(!lab.missing.length, 'lab.html: no text asked for without a translation', lab.missing);

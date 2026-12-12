@@ -29,12 +29,20 @@ const Core = (() => {
       return o;
     });
     // conjunto de celdas para pistas unarias
+    // a wall on that side: the edge of the board or another room
+    const wall = (d, a, b) => { const i = d.i + a, j = d.j + b; return i < 0 || j < 0 || i >= n || j >= n || at(i, j).r !== d.r; };
     for (const c of clues) {
       if (c.t === 'room') c.S = cells.filter(d => c.Rs.includes(d.r));
       if (c.t === 'row') c.S = cells.filter(d => d.i === c.k - 1);
       if (c.t === 'col') c.S = cells.filter(d => d.j === c.k - 1);
       if (c.t === 'on') c.S = cells.filter(d => c.Os.includes(d.o));
       if (c.t === 'beside') c.S = cells.filter(d => nb(d).some(e => c.Os.includes(e.o)));
+      // same row / column as an object (anywhere in that line, any room)
+      if (c.t === 'rowWith') c.S = cells.filter(d => cells.some(e => e.i === d.i && c.Os.includes(e.o)));
+      if (c.t === 'colWith') c.S = cells.filter(d => cells.some(e => e.j === d.j && c.Os.includes(e.o)));
+      // corners and walls: of the person's room by default, of the whole board with of: 'house'
+      if (c.t === 'corner') c.S = cells.filter(d => c.of === 'house' ? (d.i === 0 || d.i === n - 1) && (d.j === 0 || d.j === n - 1) : (wall(d, -1, 0) || wall(d, 1, 0)) && (wall(d, 0, -1) || wall(d, 0, 1)));
+      if (c.t === 'edge') c.S = cells.filter(d => c.of === 'house' ? d.i === 0 || d.i === n - 1 || d.j === 0 || d.j === n - 1 : wall(d, -1, 0) || wall(d, 1, 0) || wall(d, 0, -1) || wall(d, 0, 1));
     }
     return { P, n, N, V: P.victim, cells, at, occ, nb, clues, errors, errs, R: P.rooms.length };
   }
@@ -140,7 +148,7 @@ const Core = (() => {
     const roomPeople = r => pos.filter((x, p) => x && x.r === r).length;
     let ok;
     switch (c.t) {
-      case 'room': case 'row': case 'col': case 'on': case 'beside':
+      case 'room': case 'row': case 'col': case 'on': case 'beside': case 'rowWith': case 'colWith': case 'corner': case 'edge':
         if (c.only && !c.neg) return c.S.includes(a) && pos.every((x, q) => q === c.P || !x || !c.S.includes(x));
         ok = c.S.includes(a); break;
       case 'sameRoom': ok = a.r === b.r; break;
@@ -201,6 +209,10 @@ const Core = (() => {
       case 'col': return `${c.p} was ${no}in column ${c.k}${onlyEn}`;
       case 'on': return many(c.obj) ? `${c.p} was on ${c.neg ? 'neither ' : ''}${listEn(c.obj, 'a ')}` : `${c.p} was ${no}on a ${lc(c.obj)}${onlyEn}`;
       case 'beside': return many(c.obj) ? `${c.p} was beside ${c.neg ? 'neither ' : ''}${listEn(c.obj, 'a ')}` : `${c.p} was ${no}beside a ${lc(c.obj)}${onlyEn}`;
+      case 'rowWith': return `${c.p} was ${no}in the same row as ${many(c.obj) ? 'a ' + [].concat(c.obj).map(lc).join(' or a ') : 'a ' + lc(c.obj)}${onlyEn}`;
+      case 'colWith': return `${c.p} was ${no}in the same column as ${many(c.obj) ? 'a ' + [].concat(c.obj).map(lc).join(' or a ') : 'a ' + lc(c.obj)}${onlyEn}`;
+      case 'corner': return `${c.p} was ${no}in a corner of ${c.of === 'house' ? 'the house' : 'the room'}${onlyEn}`;
+      case 'edge': return c.of === 'house' ? `${c.p} was ${no}on the outer edge of the house${onlyEn}` : `${c.p} was ${no}against a wall of the room${onlyEn}`;
       case 'sameRoom': return `${c.p} was ${c.neg ? 'not in the same room as' : 'in the same room as'} ${c.q}`;
       case 'alone': return `${c.p} was alone in the room`;
       case 'aloneWith': return `${c.p} was alone with ${c.q}`;
@@ -225,6 +237,10 @@ const Core = (() => {
       case 'col': return `${c.p} ${no}estaba en la columna ${c.k}${onlyEs}`;
       case 'on': return `${c.p} ${no}estaba sobre una casilla con ${orEs(c.obj, lc)}${onlyEs}`;
       case 'beside': return `${c.p} ${no}estaba junto a una casilla con ${orEs(c.obj, lc)}${onlyEs}`;
+      case 'rowWith': return `${c.p} ${no}estaba en la misma fila que una casilla con ${orEs(c.obj, lc)}${onlyEs}`;
+      case 'colWith': return `${c.p} ${no}estaba en la misma columna que una casilla con ${orEs(c.obj, lc)}${onlyEs}`;
+      case 'corner': return `${c.p} ${no}estaba en una esquina de ${c.of === 'house' ? 'la casa' : 'la habitación'}${onlyEs}`;
+      case 'edge': return c.of === 'house' ? `${c.p} ${no}estaba en el borde exterior de la casa${onlyEs}` : `${c.p} ${no}estaba junto a una pared de la habitación${onlyEs}`;
       case 'sameRoom': return `${c.p} ${c.neg ? 'no estaba en la misma habitación que' : 'estaba en la misma habitación que'} ${c.q}`;
       case 'alone': return `${c.p} estaba solo/a en su habitación`;
       case 'aloneWith': return `${c.p} estaba a solas con ${c.q}`;
