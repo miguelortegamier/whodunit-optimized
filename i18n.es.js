@@ -228,6 +228,40 @@ const I18N_ES = {
   'Integer programming model of the case': 'Modelo de programación lineal entera del caso',
   'Data: floor plan': 'Datos: plano', 'Each square shows its room; a dagger marks a square that cannot be occupied.': 'Cada casilla muestra su habitación; la cruz marca las casillas que no se pueden ocupar.',
   'Data: squares of each clue set': 'Datos: casillas de cada conjunto de las pistas',
+  // lab.html: how this site works (architecture) and solver links
+  'How this site works': 'Cómo funciona esta web',
+  'Everything happens in your browser: there is no server of ours and no database. These are the pieces and where each one runs.':
+    'Todo ocurre en tu navegador: no hay un servidor nuestro ni base de datos. Estas son las piezas y dónde se ejecuta cada una.',
+  'How this site works: the clues are interpreted, turned into constraints and solved inside your browser': 'Cómo funciona esta web: las pistas se interpretan, se convierten en restricciones y se resuelven dentro de tu navegador',
+  'Your browser': 'Tu navegador', 'everything runs here, on your computer': 'todo se ejecuta aquí, en tu ordenador',
+  'AI provider (optional)': 'Proveedor de IA (opcional)', 'only if you choose it': 'solo si lo eliges',
+  'GitHub Pages': 'GitHub Pages', 'serves the page files': 'sirve los archivos',
+  'jsDelivr CDN': 'CDN jsDelivr', 'HiGHS (WASM) and KaTeX': 'HiGHS (WASM) y KaTeX',
+  'Board editor': 'Editor del tablero', 'rooms and furniture': 'habitaciones y muebles',
+  'Clue text': 'Texto de las pistas', 'any language': 'en cualquier idioma',
+  'rules or AI': 'reglas o IA',
+  'Structured clues': 'Pistas estructuradas', 'JSON, editable': 'JSON, editable',
+  'Model builder': 'Generador del modelo', 'sets → constraints': 'conjuntos → restricciones',
+  'HiGHS': 'HiGHS', 'integer program (WASM)': 'programa entero (WASM)',
+  'backtracking in core.js': 'vuelta atrás en core.js',
+  'Solution': 'Solución', '+ uniqueness cut': '+ corte de unicidad',
+  'Results': 'Resultados', 'board, LP and LaTeX': 'tablero, LP y LaTeX',
+  'Browser storage': 'Almacenamiento del navegador', 'my cases, language and API keys (localStorage)': 'mis casos, idioma y claves de API (localStorage)',
+  'Your files': 'Tus archivos', 'case .json and model .tex, downloaded or uploaded': 'casos .json y modelo .tex, descargados o subidos',
+  'outside services (only downloads, or the AI you choose)': 'servicios externos (solo descargas, o la IA que elijas)',
+  'interpreting the clues': 'interpretación de las pistas', 'model and solvers': 'modelo y solvers', 'your data': 'tus datos',
+  '<b>Loading the page.</b> GitHub Pages serves plain HTML, CSS and JavaScript files. Nothing is installed and nothing runs on a server.':
+    '<b>Cargar la página.</b> GitHub Pages sirve archivos HTML, CSS y JavaScript sin más. No se instala nada y nada se ejecuta en un servidor.',
+  '<b>From clues to constraints.</b> The rule-based interpreter (<code>parser.js</code>) runs on your computer. Only if you choose an AI interpreter are the clue sentences, with the names of the people, rooms and furniture, sent to that provider, which answers with the structured clues.':
+    '<b>De las pistas a las restricciones.</b> El intérprete de reglas (<code>parser.js</code>) se ejecuta en tu ordenador. Solo si eliges un intérprete con IA se envían a ese proveedor las frases de las pistas, con los nombres de las personas, las habitaciones y los muebles, y él responde con las pistas estructuradas.',
+  '<b>Building the model.</b> <code>core.js</code> turns each structured clue into a set of squares and linear constraints and writes the integer program in LP format; <code>latex.js</code> writes the same model in symbolic LaTeX.':
+    '<b>Construir el modelo.</b> <code>core.js</code> convierte cada pista estructurada en un conjunto de casillas y en restricciones lineales, y escribe el programa entero en formato LP; <code>latex.js</code> escribe el mismo modelo en LaTeX simbólico.',
+  '<b>Solving.</b> HiGHS, an open-source solver for integer programs compiled to WebAssembly, is downloaded once from jsDelivr and runs inside your browser: the model never leaves your computer. The other engine is a constraint search with backtracking, written in <code>core.js</code>. Uniqueness is checked by adding a cut that excludes the solution found and solving again.':
+    '<b>Resolver.</b> HiGHS, un solver de código abierto para programas enteros compilado a WebAssembly, se descarga una vez desde jsDelivr y se ejecuta dentro de tu navegador: el modelo nunca sale de tu ordenador. El otro motor es una búsqueda con restricciones y vuelta atrás, escrita en <code>core.js</code>. La unicidad se comprueba añadiendo un corte que excluye la solución encontrada y resolviendo de nuevo.',
+  '<b>Saving.</b> Your cases, the language and any API keys stay in this browser (localStorage). To keep them or move them to another computer, download them as files.':
+    '<b>Guardar.</b> Tus casos, el idioma y las claves de API se quedan en este navegador (localStorage). Para conservarlos o llevarlos a otro ordenador, descárgalos como archivos.',
+  'Solvers: <a href="https://highs.dev/" target="_blank" rel="noopener">HiGHS</a> for the integer program, run in the browser through <a href="https://github.com/lovasoa/highs-js" target="_blank" rel="noopener">highs-js</a> (WebAssembly); the constraint search is our own code, <a href="https://github.com/miguelortegamier/whodunit-optimized/blob/main/core.js" target="_blank" rel="noopener">core.js</a>. Formulas: <a href="https://katex.org/" target="_blank" rel="noopener">KaTeX</a>. Source code: <a href="https://github.com/miguelortegamier/whodunit-optimized" target="_blank" rel="noopener">github.com/miguelortegamier/whodunit-optimized</a>.':
+    'Solvers: <a href="https://highs.dev/" target="_blank" rel="noopener">HiGHS</a> para el programa entero, ejecutado en el navegador mediante <a href="https://github.com/lovasoa/highs-js" target="_blank" rel="noopener">highs-js</a> (WebAssembly); la búsqueda con restricciones es código propio, <a href="https://github.com/miguelortegamier/whodunit-optimized/blob/main/core.js" target="_blank" rel="noopener">core.js</a>. Fórmulas: <a href="https://katex.org/" target="_blank" rel="noopener">KaTeX</a>. Código fuente: <a href="https://github.com/miguelortegamier/whodunit-optimized" target="_blank" rel="noopener">github.com/miguelortegamier/whodunit-optimized</a>.',
   // core.js validation messages
   'There are {N} people but the grid is {n}×{n}: they must match (one per row and column).': 'Hay {N} personas pero la cuadrícula es de {n}×{n}: tienen que coincidir (una por fila y columna).',
   'Mark who the victim is.': 'Marca quién es la víctima.', 'Unknown person: “{name}”': 'Persona desconocida: «{name}»', 'Unknown room: “{name}”': 'Habitación desconocida: «{name}»',

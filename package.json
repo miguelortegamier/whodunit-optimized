@@ -1,5 +1,5 @@
 {
-  "name": "murdoku-solver",
+  "name": "whodunit-optimized",
   "version": "1.0.0",
   "private": true,
   "description": "Resolver puzzles Murdoku con programación lineal entera (HiGHS) y programación con restricciones",

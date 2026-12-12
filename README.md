@@ -2,7 +2,7 @@
 
 **Every clue is a constraint.** Solve murder mysteries with Operations Research: a playful introduction to Operations Research for a first class, or for professionals who have never heard of it.
 
-**Live:** https://miguelortegamier.github.io/murdoku-solver/
+**Live:** https://miguelortegamier.github.io/whodunit-optimized/
 
 ## Languages
 
@@ -125,6 +125,34 @@ The table in *The integer program* above lists every type. The constraint search
 - **Clues:** each constraint is shown in plain words next to its sentence.
 - **Solve → “Show the integer program (LP format)”:** the expanded model, every row labelled (`pista_8`, `pista_8_only`, `victima_max_3`…).
 - **Solve → “Show the model in LaTeX (symbolic)”:** the same model written with sets and sums, rendered on the page. It can be copied, or downloaded as a `.tex` file that compiles as is, including the floor plan and the squares of each set as data.
+
+## Architecture
+
+Everything runs in the visitor's browser: GitHub Pages only serves static files, and there is no server of ours or database. The lab page shows the same diagram (section *How this site works*).
+
+```mermaid
+flowchart LR
+  GH["GitHub Pages<br/>static files"] --> B
+  CDN["jsDelivr CDN<br/>HiGHS (WebAssembly), KaTeX"] --> B
+  AI["AI provider (optional)<br/>Groq · Pollinations · Anthropic · Claude"] <-. "clue text, names" .-> I
+  subgraph B["Browser"]
+    E["Board editor"] --> T["Clue text"] --> I["Interpreter<br/>rules (parser.js) or AI"] --> J["Structured clues<br/>JSON"]
+    J --> M["Model builder<br/>core.js: sets → constraints"]
+    M --> H["HiGHS<br/>integer program (WASM)"]
+    M --> C["Constraint search<br/>core.js"]
+    M --> L["Symbolic LaTeX<br/>latex.js"]
+    H --> S["Solution + uniqueness cut"]
+    C --> S
+    S --> R["Board, LP and LaTeX views"]
+    E -.-> ST[("localStorage<br/>cases, language, keys")]
+  end
+```
+
+1. **Loading.** GitHub Pages serves plain HTML, CSS and JavaScript.
+2. **Clues → constraints.** The rule-based interpreter runs locally. With an AI interpreter, the clue sentences and the names of people, rooms and furniture are sent to that provider, which returns the structured clues.
+3. **Model.** `core.js` builds the integer program (LP format); `latex.js` writes it in symbolic LaTeX.
+4. **Solving.** HiGHS ([highs.dev](https://highs.dev/)), compiled to WebAssembly by [highs-js](https://github.com/lovasoa/highs-js), is downloaded from jsDelivr and runs in the browser, so the model never leaves the computer. The alternative engine is the backtracking constraint search in `core.js`. Uniqueness: add a no-good cut and solve again.
+5. **Saving.** Cases, language and API keys live in `localStorage`; cases can be downloaded and uploaded as JSON.
 
 ## Files
 
