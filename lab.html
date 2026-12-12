@@ -208,7 +208,7 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
       <details><summary data-t>Edit constraints as JSON</summary>
         <textarea id="clueJson" spellcheck="false" style="font:13px/1.45 ui-monospace,monospace;min-height:200px"></textarea>
         <div class="row" style="margin-top:8px"><button id="applyClues" data-t>Apply</button><span id="clueJsonMsg" class="mini"></span></div>
-        <p class="mini" data-t>Types: room, row, col, on, beside (person p), sameRoom, adjacent, rowLess, colLess (p and q; accept "neg": true), rowDiff/colDiff (p, q, d = row(p) − row(q)), alone (p), aloneWith (p, q), roomCount (room, count).</p>
+        <p class="mini" data-t>Types: room, row, col, on, beside (person p), sameRoom, adjacent, rowLess, colLess (p and q; accept "neg": true), rowDiff/colDiff (p, q, d = row(p) − row(q)), alone (p), aloneWith (p, q), roomCount (room, count), company (p, count, suspects: true if they are suspects, so not the victim).</p>
       </details>
     </div>
   </div>
@@ -513,7 +513,7 @@ $('applyClues').onclick = () => { try { const c = JSON.parse($('clueJson').value
 
 let samplerP = null;
 const PROV = {
-  rules: { help: 'Built-in rules for the usual clue patterns, in English or Spanish: on / beside an object, in a room, row or column, north / south / east / west of someone, next to, same or different room, alone, alone with, nobody in a room. Instant, offline and free. Anything it does not understand is listed so you can rephrase it, write it as JSON, or let an AI handle it.' },
+  rules: { help: 'Built-in rules for the usual clue patterns, in English or Spanish: on / beside an object, in a room, row or column, north / south / east / west of someone, next to, same or different room, alone, alone with, with another suspect, nobody in a room. Instant, offline and free. Anything it does not understand is listed so you can rephrase it, write it as JSON, or let an AI handle it.' },
   claude: { help: 'Uses Claude directly, because this page is open inside claude.ai. No key needed.' },
   pollinations: { model: 'openai', key: 'optional key (sk_… or pk_…)',
     help: 'Free and open source. Works without a key at a low rate (about one request every few seconds, shared per network), so a whole class on one wifi may hit the limit. A key from <a href="https://enter.pollinations.ai" target="_blank" rel="noopener">enter.pollinations.ai</a> raises it.' },
@@ -602,6 +602,7 @@ Constraint types (add "src" with the original sentence, and "neg": true to negat
 - {"t":"alone","p":P} P was the only person in their room
 - {"t":"aloneWith","p":P,"q":Q} P and Q were alone together in the same room
 - {"t":"roomCount","room":R,"count":k} room R held exactly k people ("R was empty" → 0)
+- {"t":"company","p":P,"count":k,"suspects":true|false} P's room held exactly k other people besides P ("P was in the hall with another suspect" → a room constraint plus company with count 1 and suspects true; suspects true means none of them is the victim)
 
 One sentence may produce several constraints. If a mentioned object or room is not in the list, choose the closest one; if nothing is close, put the sentence in "unparsed". Do not add the general murder rule: it is already included.
 

@@ -31,7 +31,7 @@ Choose an **interpreter**:
 
 | Interpreter | Key | Notes |
 |---|---|---|
-| **Rules** (default) | none | Built-in patterns in English and Spanish: on / beside an object, room, row, column, north / south / east / west of someone (with or without a distance), next to, same or different room, alone, alone with, nobody in a room. Instant, offline, deterministic. |
+| **Rules** (default) | none | Built-in patterns in English and Spanish: on / beside an object, room, row, column, north / south / east / west of someone (with or without a distance), next to, same or different room, alone, alone with, with another suspect, nobody in a room. Instant, offline, deterministic. |
 | Claude | none | Only when the page is opened inside claude.ai. |
 | Pollinations | optional | Free; works without a key at a low, per-network rate. A key from enter.pollinations.ai raises it. |
 | Groq | free | `openai/gpt-oss-120b` in JSON mode; key at console.groq.com/keys. |
@@ -53,6 +53,7 @@ Variables `x[p,i,j] ∈ {0,1}` = 1 if person *p* stands on square (*i*, *j*), cr
 | Row / column distances | Σ i·x<sub>p,c</sub> − Σ i·x<sub>q,c</sub> = d (or ≤ −1 for “north of”) |
 | Next to another person | x<sub>p,c</sub> ≤ Σ<sub>c′∈N(c)</sub> x<sub>q,c′</sub> ∀c |
 | Alone / alone with | Σ<sub>others</sub> y<sub>s,r</sub> ≤ N(1 − y<sub>p,r</sub>) |
+| With *k* other suspects | k·y<sub>p,r</sub> ≤ Σ<sub>q≠p,v</sub> y<sub>q,r</sub> ≤ k + N(1 − y<sub>p,r</sub>) and y<sub>p,r</sub> + y<sub>v,r</sub> ≤ 1 |
 | Uniqueness (no-good cut) | Σ<sub>p</sub> x<sub>p,c*(p)</sub> ≤ N − 1, then solve again |
 
 “Beside” means an orthogonally adjacent square **in the same room**. Rows are numbered from the top (north), columns from the left (west).
@@ -72,7 +73,7 @@ Variables `x[p,i,j] ∈ {0,1}` = 1 if person *p* stands on square (*i*, *j*), cr
 }
 ```
 
-Clue types (`t`): `room`, `row`, `col`, `on`, `beside` (person `p`), `sameRoom`, `adjacent`, `rowLess`, `colLess` (`p`, `q`; accept `"neg": true`), `rowDiff`, `colDiff` (`p`, `q`, `d` = row(p) − row(q)), `alone` (`p`), `aloneWith` (`p`, `q`), `roomCount` (`room`, `count`).
+Clue types (`t`): `room`, `row`, `col`, `on`, `beside` (person `p`), `sameRoom`, `adjacent`, `rowLess`, `colLess` (`p`, `q`; accept `"neg": true`), `rowDiff`, `colDiff` (`p`, `q`, `d` = row(p) − row(q)), `alone` (`p`), `aloneWith` (`p`, `q`), `roomCount` (`room`, `count`), `company` (`p`, `count`, `suspects`: p's room holds exactly `count` other people; with `suspects: true` none of them is the victim).
 
 ## Files
 

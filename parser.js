@@ -92,6 +92,16 @@ const ClueParser = (() => {
     return null;
   }
 
+  // company: a trigger ("with", "con", "acompañado de") followed within a few words by "suspect(s)/person/people/someone"
+  function company(s) {
+    const m = /\b(?:together with|accompanied by|alone with|with|junto con|acompanad[oa] (?:de|por)|a solas con|con)\s+((?:[a-z0-9]+\s+){0,3}?)(suspects?|persons?|people|someone|somebody|sospechos[oa]s?|personas?|alguien)\b(\s+(?:mas|else))?/.exec(s);
+    if (!m) return null;
+    const words = (m[1] || '').trim().split(/\s+/).filter(Boolean);
+    if (words.some(w => !/^(an?|one|other|another|single|un|una|uno|otr[oa]s?|solo|sola|mas|\d+|two|three|four|five|dos|tres|cuatro|cinco)$/.test(w))) return null;
+    const num = words.map(w => +w || NUM[w]).find(x => x && x > 1);
+    return { count: num || 1, suspects: /^(suspect|sospechos)/.test(m[2]) };
+  }
+
   function sentence(raw, P, L) {
     const s = norm(raw), out = [];
     const ppl = find(s, L.people, normCase(raw)), rms = find(s, L.rooms), obs = find(s, L.objs);
@@ -136,6 +146,9 @@ const ClueParser = (() => {
       return null;
     }
     // --- one person
+    // "with another suspect", "con otros dos sospechosos", "acompañado de otra persona": p's room holds exactly k more people
+    const comp = company(s);
+    if (comp) return [...(rms.length ? [{ t: 'room', p, room: P.rooms[rms[0]].name, src }] : []), { t: 'company', p, count: comp.count, suspects: comp.suspects, src }];
     if (/\b(alone|by (him|her|them)self|on (his|her|their) own|sol[oa]|a solas)\b/.test(s) && !obs.length && !rms.length) return [{ t: 'alone', p, src }];
     const n = P.n;
     const r = has(s, ROW) ? lineIndex(s, ROW, n) : null, c = has(s, COL) ? lineIndex(s, COL, n) : null;

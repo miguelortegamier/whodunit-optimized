@@ -104,6 +104,16 @@ const Core = (() => {
         }
       } else if (c.t === 'roomCount') {
         add(tag, sum([...Array(N).keys()].flatMap(p => inRoom(p, c.R))), `= ${c.count}`);
+      } else if (c.t === 'company') {
+        // p's room holds exactly `count` other people; with suspects: true they are suspects, so the victim is elsewhere
+        const k = c.count;
+        for (let r = 0; r < R; r++) {
+          const a = inRoom(c.P, r); if (!a.length) continue;
+          const others = [...Array(N).keys()].filter(q => q !== c.P && !(c.suspects && q === V)).flatMap(q => inRoom(q, r));
+          add(`${tag}_max_${r}`, lin([...others.map(x => [1, x]), ...a.map(x => [N, x])]), `<= ${k + N}`);
+          if (k > 0) add(`${tag}_min_${r}`, lin([...others.map(x => [1, x]), ...a.map(x => [-k, x])]), '>= 0');
+          if (c.suspects && c.P !== V) { const v = inRoom(V, r); if (v.length) add(`${tag}_novictim_${r}`, lin([...a.map(x => [1, x]), ...v.map(x => [1, x])]), '<= 1'); }
+        }
       }
     }
     // 5. cortes de unicidad
@@ -137,11 +147,12 @@ const Core = (() => {
       case 'colLess': ok = a.j < b.j; break;
       case 'adjacent': ok = W.nb(a).includes(b); break;
       case 'roomCount': return pos.filter(x => x && x.r === c.R).length === (c.count);
+      case 'company': return pos.filter((x, q) => q !== c.P && x && x.r === a.r).length === c.count && !(c.suspects && c.P !== W.V && pos[W.V] && pos[W.V].r === a.r);
       default: return true;
     }
     return c.neg ? !ok : ok;
   }
-  const needs = c => c.t === 'roomCount' || c.t === 'alone' || c.t === 'aloneWith' ? 'all' : ('Q' in c ? [c.P, c.Q] : [c.P]);
+  const needs = c => c.t === 'roomCount' || c.t === 'company' || c.t === 'alone' || c.t === 'aloneWith' ? 'all' : ('Q' in c ? [c.P, c.Q] : [c.P]);
   function victimOk(W, pos) {
     const v = pos[W.V]; return pos.filter(x => x.r === v.r).length === 2;
   }
@@ -190,6 +201,7 @@ const Core = (() => {
       case 'colLess': return `${c.p} was ${c.neg ? 'east' : 'west'} of ${c.q}`;
       case 'adjacent': return `${c.p} was ${no}next to ${c.q}`;
       case 'roomCount': return `There ${c.count === 1 ? 'was' : 'were'} ${n(c.count, 'person').replace('persons', 'people')} in the ${lc(c.room)}`;
+      case 'company': return `${c.p} was in the room with exactly ${c.count === 1 ? 'one other' : c.count + ' other'} ${c.suspects ? (c.count === 1 ? 'suspect' : 'suspects') : (c.count === 1 ? 'person' : 'people')}${c.suspects ? ' (not the victim)' : ''}`;
       default: return JSON.stringify(c);
     }
   }
@@ -211,12 +223,13 @@ const Core = (() => {
       case 'colLess': return `${c.p} estaba al ${c.neg ? 'este' : 'oeste'} de ${c.q}`;
       case 'adjacent': return `${c.p} ${no}estaba al lado de ${c.q}`;
       case 'roomCount': return `En la habitación ${c.room} había ${n(c.count, 'persona', 'personas')}`;
+      case 'company': return `${c.p} estaba en su habitación con exactamente ${c.count === 1 ? (c.suspects ? 'otro sospechoso' : 'otra persona') : c.count + (c.suspects ? ' sospechosos más' : ' personas más')}${c.suspects ? ' (no la víctima)' : ''}`;
       default: return JSON.stringify(c);
     }
   }
   // comprobación de una pista con posiciones parciales: true / false / null (aún no se puede saber)
   function status(W, c, pos) {
-    const need = c.t === 'roomCount' || c.t === 'alone' || c.t === 'aloneWith' ? [...Array(W.N).keys()] : ('Q' in c ? [c.P, c.Q] : [c.P]);
+    const need = c.t === 'roomCount' || c.t === 'company' || c.t === 'alone' || c.t === 'aloneWith' ? [...Array(W.N).keys()] : ('Q' in c ? [c.P, c.Q] : [c.P]);
     if (need.some(p => !pos[p])) return null;
     return check(W, c, pos);
   }

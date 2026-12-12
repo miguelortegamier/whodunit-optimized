@@ -34,6 +34,10 @@ for(let it=0;it<iters;it++){
     else{S.push([`${name(p)} no estaba en la misma habitación que ${name(q)}.`,{t:'sameRoom',P:p,Q:q,neg:true}]);S.push([`${name(p)} was not in the same room as ${name(q)}.`,{t:'sameRoom',P:p,Q:q,neg:true}]);}
     if(W.nb(c).includes(d)){S.push([`${name(p)} estaba al lado de ${name(q)}.`,{t:'adjacent',P:p,Q:q}]);S.push([`${name(p)} was next to ${name(q)}.`,{t:'adjacent',P:p,Q:q}]);}
     const inRoom=T.filter(x=>x.r===c.r).length;
+    { const others=inRoom-1, vicHere=p!==W.V&&T[W.V].r===c.r;
+      if(others>=1&&!vicHere){S.push([`${name(p)} estaba en ${pick(['la','el'])} ${lcR(c.r)} con ${others===1?'otro sospechoso':'otros '+numEs[others]+' sospechosos'}.`,{t:'company',P:p}]);S.push([`${name(p)} was with ${others===1?'another suspect':numEn[others]+' other suspects'}.`,{t:'company',P:p}]);}
+      if(others>=1){S.push([`${name(p)} estaba con ${others===1?'otra persona':numEs[others]+' personas más'}.`,{t:'company',P:p}]);S.push([`${name(p)} was in the ${lcR(c.r)} with ${others===1?'one other person':numEn[others]+' other people'}.`,{t:'company',P:p}]);}
+    }
     if(inRoom===1){S.push([`${name(p)} estaba sola.`,{t:'alone',P:p}]);S.push([`${name(p)} was alone.`,{t:'alone',P:p}]);}
     if(inRoom===2){const o2=T.findIndex((x,k)=>k!==p&&x.r===c.r);S.push([`${name(p)} estaba a solas con ${name(o2)}.`,{t:'aloneWith',P:p,Q:o2}]);S.push([`${name(p)} was alone with ${name(o2)}.`,{t:'aloneWith',P:p,Q:o2}]);}
     for(const [s,exp] of S){
@@ -43,7 +47,7 @@ for(let it=0;it<iters;it++){
       for(const k of X.clues){
         const TX=T.map(c=>X.at(c.i,c.j)); const holds=Core.check(X,k,TX);
         const who=[k.P,k.Q].filter(x=>x!=null).sort().join(), want=[exp.P,exp.Q].filter(x=>x!=null).sort().join();
-        if(!holds||who!==want||k.t!==exp.t) bad.push([!holds?'FALSE':'WRONG',s,JSON.stringify(r.clues.map(({src,...z})=>z))]);
+        if(!holds||who!==want||(k.t!==exp.t&&!(exp.t==='company'&&k.t==='room'))) bad.push([!holds?'FALSE':'WRONG',s,JSON.stringify(r.clues.map(({src,...z})=>z))]);
       }
     }
   }
