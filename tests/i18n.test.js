@@ -4,7 +4,7 @@
 //  - a data-t / data-ta / t('...') text has no entry in i18n.es.js,
 //  - the pages, rendered in Spanish and used a little, still show English text.
 const fs = require('fs'), path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
+const { JSDOM, VirtualConsole, requestInterceptor } = require('jsdom');
 const ES = require('../i18n.es.js');
 const root = path.join(__dirname, '..');
 const PAGES = ['index.html', 'lab.html'];
@@ -52,9 +52,18 @@ const ENGLISH = /\b(the|and|was|were|with|from|your|you|this|that|there|which|on
 async function render(page, act) {
   const html = fs.readFileSync(path.join(root, page), 'utf8');
   const vc = new VirtualConsole(); const errors = [];
-  vc.on('jsdomError', e => { const m = String(e.message || e); if (!/Could not load (link|script).*https?:\/\//.test(m)) errors.push(m); });
+  vc.on('jsdomError', e => { const m = String(e.message || e); if (!/Could not load (link|script): "https?:\/\/(?!localhost)/.test(m)) errors.push(m); });
+  // serve the repository as http://localhost/ so the page gets a real origin (localStorage works)
+  const local = requestInterceptor(req => {
+    const u = new URL(req.url);
+    if (u.host === 'localhost') {
+      const f = path.join(root, decodeURIComponent(u.pathname));
+      return fs.existsSync(f) ? new Response(fs.readFileSync(f), { headers: { 'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/html' } }) : new Response('', { status: 404 });
+    }
+    return new Response('', { status: 404 }); // nothing from the internet in tests (fonts, CDN)
+  });
   const dom = new JSDOM(html, {
-    url: 'file://' + path.join(root, page) + '?lang=es', runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc,
+    url: 'http://localhost/' + page + '?lang=es', runScripts: 'dangerously', resources: { interceptors: [local] }, pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       w.IntersectionObserver = class { observe() {} disconnect() {} };
       w.ResizeObserver = class { observe() {} disconnect() {} };
@@ -79,6 +88,7 @@ async function render(page, act) {
   }
   return { english, missing: [...w.I18n.missing], errors, lang: d.documentElement.lang };
 }
+const check = {};
 (async () => {
   const idx = await render('index.html', async (w, d) => {
     const click = sel => d.querySelector(sel).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
@@ -103,7 +113,18 @@ async function render(page, act) {
     d.getElementById('eCP').click(); d.getElementById('go').click();
     await new Promise(r => setTimeout(r, 200));
     d.querySelector('[data-tab="board"]').click();
+    // my cases: save, change, open, delete and undo
+    const name = d.getElementById('caseName'); name.value = 'Caso de prueba'; name.dispatchEvent(new w.Event('input'));
+    d.getElementById('saveCase').click();
+    d.getElementById('fitPeople').click();
+    const list = d.getElementById('cases');
+    list.querySelector('[data-open]').click();
+    list.querySelector('[data-del]').click();
+    d.getElementById('undoDel').click();
+    check.saved = w.JSON.parse(w.localStorage.getItem('whodunit-lab-cases') || '[]').map(c => c.name);
+    check.list = list.textContent;
   });
+  report(check.saved.length === 1 && check.saved[0] === 'Caso de prueba' && /Caso de prueba/.test(check.list), 'lab.html: “My cases” saves, deletes and restores a case', [check.saved, check.list.slice(0, 120)]);
   report(lab.lang === 'es' && !lab.errors.length, 'lab.html runs in Spanish without errors', lab.errors);
   report(!lab.missing.length, 'lab.html: no text asked for without a translation', lab.missing);
   report(!lab.english.length, 'lab.html in Spanish shows no English text', lab.english);

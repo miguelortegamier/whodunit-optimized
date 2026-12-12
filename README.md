@@ -21,6 +21,10 @@ Four acts, designed both to be projected in class (button **Present**: full scre
 
 The full tool: draw any case (4 × 4 to 25 × 25), write the clues, solve the binary integer program with HiGHS or with a constraint search, check uniqueness with a no-good cut, and inspect the LP model.
 
+### My cases
+
+On the **Board** tab, give the case a name and press **Save**. Saved cases are listed with **Open**, **Download** (a `.json` file) and **Delete** (with undo); the heading shows whether the board has unsaved changes. Cases live in the browser's `localStorage`, so they stay on that computer and browser: **Download all (backup)** writes them to one file, and uploading that file (or a single case) brings them back anywhere.
+
 ### Turning clues into constraints
 
 Choose an **interpreter**:

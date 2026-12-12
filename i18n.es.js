@@ -122,7 +122,7 @@ const I18N_ES = {
   'Size': 'Tamaño', 'Brush': 'Pincel', 'Rooms': 'Habitaciones', 'Objects': 'Objetos', '+ Add': '+ Añadir',
   'With the object brush, tap a square to place the chosen object; tap again to remove it.': 'Con el pincel de objetos, toca una casilla para colocar el objeto elegido; tócala otra vez para quitarlo.',
   'People': 'Personas', 'Match grid size': 'Ajustar al tamaño', 'As many as rows. Mark the victim.': 'Tantas como filas. Marca a la víctima.',
-  'File': 'Archivo', 'Load example': 'Cargar ejemplo', 'Empty board': 'Tablero vacío', 'Copy JSON': 'Copiar JSON', 'Upload a case (.json)': 'Subir un caso (.json)',
+  'File': 'Archivo', 'Load example': 'Cargar ejemplo', 'Empty board': 'Tablero vacío', 'Copy JSON': 'Copiar JSON',
   'Edit the JSON by hand': 'Editar el JSON a mano', 'Apply JSON': 'Aplicar JSON',
   'Write them as they appear in the puzzle, one per line, in any language. Built-in rules, or an AI model if you prefer, translate them into constraints you can review before solving.':
     'Escríbelas como aparecen en el puzzle, una por línea, en cualquier idioma. Unas reglas integradas, o un modelo de IA si lo prefieres, las traducen a restricciones que puedes revisar antes de resolver.',
@@ -189,6 +189,22 @@ const I18N_ES = {
   'Show the first': 'Ver la primera', 'Show the other': 'Ver la otra',
   'The search hit its node limit before confirming uniqueness; use the integer program.': 'La búsqueda llegó a su límite de nodos antes de confirmar la unicidad; usa el programa entero.',
   'Position': 'Posición',
+  // lab.html: my cases
+  'My cases': 'Mis casos', 'Case name': 'Nombre del caso', 'Save': 'Guardar', 'Save changes': 'Guardar cambios', 'Overwrite': 'Sobrescribir',
+  'Saved ✓': 'Guardado ✓', 'Unsaved changes': 'Cambios sin guardar', 'Open': 'Abrir', 'Download': 'Descargar', 'Undo': 'Deshacer',
+  'Download {x}': 'Descargar {x}', 'Delete {x}': 'Eliminar {x}', 'case': 'caso',
+  '{n}×{n} · {k} clues · {when}': '{n}×{n} · {k} pistas · {when}',
+  'No saved cases yet. Give this one a name and press “Save”.': 'Todavía no hay casos guardados. Ponle un nombre a este y pulsa «Guardar».',
+  'Give the case a name first.': 'Primero ponle un nombre al caso.',
+  'Could not save: this browser is not allowing storage (private window or full?). Use “Download” instead.': 'No se pudo guardar: este navegador no permite almacenar datos (¿ventana privada o espacio lleno?). Usa «Descargar».',
+  'Saved “{x}”.': 'Guardado «{x}».', 'Opened “{x}”.': 'Abierto «{x}».', 'Deleted “{x}”.': 'Eliminado «{x}».', 'Restored “{x}”.': 'Recuperado «{x}».',
+  'Could not open “{x}”: {why}': 'No se pudo abrir «{x}»: {why}',
+  'There is nothing to back up yet.': 'Todavía no hay nada que copiar.',
+  '{k} cases added to “My cases”.': '{k} casos añadidos a «Mis casos».',
+  'Download all (backup)': 'Descargar todos (copia de seguridad)', 'Download (.json)': 'Descargar (.json)',
+  'Saved in this browser only. Download a file to keep a copy or to move your cases to another computer; upload it below to get them back.':
+    'Se guardan solo en este navegador. Descarga un archivo para tener una copia o para llevar tus casos a otro ordenador; súbelo abajo para recuperarlos.',
+  'Upload a case or a backup (.json)': 'Subir un caso o una copia de seguridad (.json)',
   // core.js validation messages
   'There are {N} people but the grid is {n}×{n}: they must match (one per row and column).': 'Hay {N} personas pero la cuadrícula es de {n}×{n}: tienen que coincidir (una por fila y columna).',
   'Mark who the victim is.': 'Marca quién es la víctima.', 'Unknown person: “{name}”': 'Persona desconocida: «{name}»', 'Unknown room: “{name}”': 'Habitación desconocida: «{name}»',

@@ -83,6 +83,14 @@ main{max-width:1240px;margin:auto;padding:34px 20px 60px;display:grid;grid-templ
 .sw{width:44px;height:44px;border-radius:8px;border:1.5px solid var(--line);display:grid;place-items:center;cursor:pointer;color:#1b1b1b;padding:0}
 .sw svg{width:26px;height:26px}
 .x{min-height:44px;width:44px;padding:0;border-color:var(--line);font-size:20px;line-height:1}
+.cases{display:grid;gap:6px;margin:12px 0 6px}
+.case{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:8px 8px 8px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel)}
+.case.cur{border-color:var(--ink)}
+.case b{display:block;overflow-wrap:anywhere}
+.case span{font-size:13px;color:var(--mute)}
+.case button{min-height:40px;padding:0 12px}
+@media(max-width:520px){.case{grid-template-columns:minmax(0,1fr) auto auto}.case .dl{display:none}}
+.linkbtn{background:none;border:0;min-height:0;padding:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}
 .mini{font-size:14px;color:var(--mute)}
 .chk{display:inline-flex;gap:6px;align-items:center;font-size:14px;white-space:nowrap}
 .chk input{min-height:auto;width:18px;height:18px}
@@ -135,13 +143,27 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
       <div id="people" class="list"></div>
       <p id="peopleWarn" class="warn" hidden></p>
     </div>
+    <div class="group" id="gCases">
+      <h3><span data-t>My cases</span> <span class="mini" id="caseState"></span></h3>
+      <div class="row">
+        <input id="caseName" maxlength="80" placeholder="Case name" aria-label="Case name" data-ta="placeholder aria-label" style="flex:1 1 200px">
+        <button id="saveCase" class="pri" data-t>Save</button>
+      </div>
+      <div id="cases" class="cases"></div>
+      <p class="mini" id="casesMsg" aria-live="polite"></p>
+      <div class="row">
+        <button id="downloadAll" data-t>Download all (backup)</button>
+        <span class="mini" data-t>Saved in this browser only. Download a file to keep a copy or to move your cases to another computer; upload it below to get them back.</span>
+      </div>
+    </div>
     <div class="group">
       <h3 data-t>File</h3>
       <div class="row">
         <button id="loadSample" data-t>Load example</button>
         <button id="blank" data-t>Empty board</button>
         <button id="copyJson" data-t>Copy JSON</button>
-        <label class="mini" for="file" data-t>Upload a case (.json)</label>
+        <button id="downloadCase" data-t>Download (.json)</button>
+        <label class="mini" for="file" data-t>Upload a case or a backup (.json)</label>
         <input id="file" type="file" accept=".json,application/json">
       </div>
       <details style="margin-top:10px"><summary data-t>Edit the JSON by hand</summary>
@@ -252,7 +274,7 @@ const dirty = () => { result = null; save(); renderAll(); };
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
   document.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab);
-  if (b.dataset.tab === 'board') $('json').value = JSON.stringify(P, null, 1);
+  if (b.dataset.tab === 'board') { $('json').value = JSON.stringify(P, null, 1); renderLibrary(); }
 });
 
 // ---------- board ----------
@@ -299,7 +321,7 @@ const paint = el => {
   const i = +el.dataset.i, j = +el.dataset.j;
   if (mode === 'room') { if (P.cellRoom[i][j] === selRoom) return; P.cellRoom[i][j] = selRoom; }
   else P.cellObj[i][j] = P.cellObj[i][j] === selObj ? null : selObj;
-  result = null; save(); renderBoard();
+  result = null; save(); renderBoard(); renderLibrary();
 };
 $('board').addEventListener('pointerdown', e => { painting = mode === 'room'; paint(e.target.closest('.cell')); });
 $('board').addEventListener('pointermove', e => { if (painting) paint(document.elementFromPoint(e.clientX, e.clientY)?.closest('.cell')); });
@@ -364,8 +386,9 @@ $('fitPeople').onclick = () => {
   while (P.people.length < P.n) P.people.push({ name: t('Person {n}', { n: P.people.length + 1 }) });
   P.people.length = P.n; if (P.victim >= P.n) P.victim = P.n - 1; dirty();
 };
-$('loadSample').onclick = () => { P = sample(); selRoom = selObj = 0; dirty(); };
+$('loadSample').onclick = () => { setCur(''); $('caseName').value = ''; P = sample(); selRoom = selObj = 0; dirty(); };
 $('blank').onclick = () => {
+  setCur(''); $('caseName').value = '';
   const n = P.n;
   P = { n, rooms: [{ name: t('Room {n}', { n: 1 }), color: PALETTE[0] }], objectTypes: sample().objectTypes,
     cellRoom: [...Array(n)].map(() => Array(n).fill(0)), cellObj: [...Array(n)].map(() => Array(n).fill(null)),
@@ -379,7 +402,94 @@ const loadJSON = txt => {
   P = o; selRoom = selObj = 0; dirty();
 };
 $('applyJson').onclick = () => { try { loadJSON($('json').value); $('jsonMsg').textContent = t('Applied.'); } catch (e) { $('jsonMsg').textContent = t('Invalid JSON: {why}', { why: e.message }); } };
-$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { loadJSON(await f.text()); $('jsonMsg').textContent = ''; } catch (err) { alertMsg(t('Could not read the file: {why}', { why: err.message })); } };
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const txt = await f.text(), o = JSON.parse(txt);
+    if (o && Array.isArray(o.cases)) importBackup(o);
+    else { loadJSON(txt); setCur(''); $('caseName').value = f.name.replace(/\.json$/i, ''); renderLibrary(); }
+    $('jsonMsg').textContent = '';
+  } catch (err) { alertMsg(t('Could not read the file: {why}', { why: err.message })); }
+  e.target.value = '';
+};
+
+// ---------- my cases: a library kept in this browser ----------
+const LIB = 'whodunit-lab-cases';
+let curName = '', undo = null;
+try { curName = localStorage.getItem(LIB + '-current') || ''; } catch (e) {}
+const readLib = () => { try { const a = JSON.parse(localStorage.getItem(LIB) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const writeLib = a => { localStorage.setItem(LIB, JSON.stringify(a)); };
+const setCur = n => { curName = n; try { localStorage.setItem(LIB + '-current', n); } catch (e) {} };
+const caseData = () => { const o = clone(P); delete o.name; return o; };
+const fileName = n => (n.normalize('NFKC').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim().replace(/\s+/g, '-') || 'case') + '.json';
+function download(name, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const when = ms => new Date(ms).toLocaleString(I18n.lang === 'es' ? 'es-ES' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const caseMsg = (m, html) => { const e = $('casesMsg'); if (html) e.innerHTML = m; else e.textContent = m; };
+function renderLibrary() {
+  const lib = readLib().sort((a, b) => b.savedAt - a.savedAt);
+  const typed = $('caseName').value.trim();
+  if (!typed && curName && document.activeElement !== $('caseName')) $('caseName').value = curName;
+  const name = $('caseName').value.trim();
+  const exists = lib.some(c => c.name === name);
+  $('saveCase').textContent = exists ? (name === curName ? t('Save changes') : t('Overwrite')) : t('Save');
+  const cur = lib.find(c => c.name === curName);
+  $('caseState').textContent = !cur ? '' : JSON.stringify(cur.data) === JSON.stringify(caseData()) ? t('Saved ✓') : t('Unsaved changes');
+  $('cases').innerHTML = lib.length ? lib.map((c, k) => `<div class="case ${c.name === curName ? 'cur' : ''}">
+      <div><b>${esc(c.name)}</b><span>${t('{n}×{n} · {k} clues · {when}', { n: c.data.n, k: (c.data.clues || []).length, when: when(c.savedAt) })}</span></div>
+      <button data-open="${k}">${t('Open')}</button>
+      <button class="dl" data-dl="${k}" aria-label="${t('Download {x}', { x: esc(c.name) })}">${t('Download')}</button>
+      <button class="x" data-del="${k}" aria-label="${t('Delete {x}', { x: esc(c.name) })}">×</button>
+    </div>`).join('') : `<p class="mini">${t('No saved cases yet. Give this one a name and press “Save”.')}</p>`;
+  $('cases').dataset.order = JSON.stringify(lib.map(c => c.name));
+}
+$('caseName').oninput = renderLibrary;
+$('caseName').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('saveCase').click(); } };
+$('saveCase').onclick = () => {
+  const name = $('caseName').value.trim();
+  if (!name) { caseMsg(t('Give the case a name first.')); $('caseName').focus(); return; }
+  const lib = readLib().filter(c => c.name !== name);
+  lib.push({ name, savedAt: Date.now(), data: caseData() });
+  try { writeLib(lib); } catch (e) { caseMsg(t('Could not save: this browser is not allowing storage (private window or full?). Use “Download” instead.')); return; }
+  setCur(name); undo = null; caseMsg(t('Saved “{x}”.', { x: name })); renderLibrary();
+};
+$('cases').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const names = JSON.parse($('cases').dataset.order || '[]'), lib = readLib();
+  const c = lib.find(x => x.name === names[+(b.dataset.open ?? b.dataset.dl ?? b.dataset.del)]); if (!c) return;
+  if (b.dataset.open != null) {
+    try { loadJSON(JSON.stringify(c.data)); } catch (err) { caseMsg(t('Could not open “{x}”: {why}', { x: c.name, why: err.message })); return; }
+    setCur(c.name); $('caseName').value = c.name; caseMsg(t('Opened “{x}”.', { x: c.name })); renderLibrary();
+  } else if (b.dataset.dl != null) download(fileName(c.name), c.data);
+  else {
+    try { writeLib(lib.filter(x => x.name !== c.name)); } catch (err) { return; }
+    undo = c; if (curName === c.name) setCur('');
+    caseMsg(t('Deleted “{x}”.', { x: esc(c.name) }) + ` <button class="linkbtn" id="undoDel">${t('Undo')}</button>`, true);
+    renderLibrary();
+  }
+};
+$('casesMsg').onclick = e => {
+  if (e.target.id !== 'undoDel' || !undo) return;
+  try { writeLib([...readLib().filter(x => x.name !== undo.name), undo]); } catch (err) { return; }
+  caseMsg(t('Restored “{x}”.', { x: undo.name })); undo = null; renderLibrary();
+};
+$('downloadAll').onclick = () => {
+  const lib = readLib();
+  if (!lib.length) { caseMsg(t('There is nothing to back up yet.')); return; }
+  download(`whodunit-cases-${new Date().toISOString().slice(0, 10)}.json`, { whodunitCases: 1, cases: lib });
+};
+$('downloadCase').onclick = () => download(fileName($('caseName').value.trim() || curName || t('case')), caseData());
+// a backup file ({ whodunitCases, cases: [...] }) adds its cases to the library; a single case opens on the board
+function importBackup(o) {
+  const ok = (o.cases || []).filter(c => c && c.name && c.data && c.data.n);
+  const lib = readLib();
+  for (const c of ok) { const i = lib.findIndex(x => x.name === c.name); if (i >= 0) lib[i] = c; else lib.push(c); }
+  try { writeLib(lib); } catch (e) { caseMsg(t('Could not save: this browser is not allowing storage (private window or full?). Use “Download” instead.')); return; }
+  caseMsg(t('{k} cases added to “My cases”.', { k: ok.length })); renderLibrary();
+}
 const alertMsg = m => { $('peopleWarn').hidden = false; $('peopleWarn').textContent = m; };
 const copy = async (txt, btn) => { try { await navigator.clipboard.writeText(txt); const o = btn.textContent; btn.textContent = t('Copied'); setTimeout(() => btn.textContent = o, 1400); } catch (e) { btn.textContent = t('Could not copy'); } };
 $('copyJson').onclick = e => copy(JSON.stringify(P, null, 1), e.target);
@@ -605,12 +715,13 @@ $('go').onclick = async () => {
 $('copyLP').onclick = e => copy($('lp').textContent, e.target);
 
 addEventListener('resize', () => { const b = $('board'); b.style.setProperty('--tf', Math.max(8, Math.min(17, b.clientWidth / P.n * 0.36)).toFixed(1) + 'px'); });
-function renderAll() { renderBoard(); renderSide(); renderClues(); showProv(); if (!result) R = null; renderResult(); }
+function renderAll() { renderBoard(); renderSide(); renderClues(); showProv(); renderLibrary(); if (!result) R = null; renderResult(); }
 document.querySelectorAll('a[href="index.html"]').forEach(a => a.addEventListener('click', () => { a.href = 'index.html?lang=' + I18n.lang; }));
-// if the board still holds the untouched example, swap it for the example in the new language
+// if the board still holds the untouched example (not a saved case), swap it for the example in the new language
 let sampleSnap = JSON.stringify(sample());
 document.addEventListener('langchange', () => {
-  if (JSON.stringify(P) === sampleSnap) { P = sample(); save(); }
+  if (!curName && JSON.stringify(P) === sampleSnap) { P = sample(); save(); } // never touch a case the user saved
+  caseMsg('');
   sampleSnap = JSON.stringify(sample());
   renderAll();
 });
