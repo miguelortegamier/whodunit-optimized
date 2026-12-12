@@ -97,7 +97,7 @@ const ClueParser = (() => {
     const m = /\b(?:together with|accompanied by|alone with|with|junto con|acompanad[oa] (?:de|por)|a solas con|con)\s+((?:[a-z0-9]+\s+){0,3}?)(suspects?|persons?|people|someone|somebody|sospechos[oa]s?|personas?|alguien)\b(\s+(?:mas|else))?/.exec(s);
     if (!m) return null;
     const words = (m[1] || '').trim().split(/\s+/).filter(Boolean);
-    if (words.some(w => !/^(an?|one|other|another|single|un|una|uno|otr[oa]s?|solo|sola|mas|\d+|two|three|four|five|dos|tres|cuatro|cinco)$/.test(w))) return null;
+    if (words.some(w => !/^(an?|one|other|another|single|only|just|exactly|un|una|uno|otr[oa]s?|solo|sola|solamente|exactamente|mas|\d+|two|three|four|five|dos|tres|cuatro|cinco)$/.test(w))) return null;
     const num = words.map(w => +w || NUM[w]).find(x => x && x > 1);
     return { count: num || 1, suspects: /^(suspect|sospechos)/.test(m[2]) };
   }
@@ -149,19 +149,28 @@ const ClueParser = (() => {
     // "with another suspect", "con otros dos sospechosos", "acompañado de otra persona": p's room holds exactly k more people
     const comp = company(s);
     if (comp) return [...(rms.length ? [{ t: 'room', p, room: P.rooms[rms[0]].name, src }] : []), { t: 'company', p, count: comp.count, suspects: comp.suspects, src }];
-    if (/\b(alone|by (him|her|them)self|on (his|her|their) own|sol[oa]|a solas)\b/.test(s) && !obs.length && !rms.length) return [{ t: 'alone', p, src }];
+    // alone (“solo” at the start of the sentence means “only”, handled below)
+    if (/\b(alone|by (him|her|them)self|on (his|her|their) own|sol[oa]|a solas)\b/.test(s) && !/^(solo|solamente)\b/.test(s) && !obs.length && rms.length <= 1)
+      return [...(rms.length ? [{ t: 'room', p, room: P.rooms[rms[0]].name, ...(neg ? { neg: true } : {}), src }] : []), { t: 'alone', p, src }];
     const n = P.n;
     const r = has(s, ROW) ? lineIndex(s, ROW, n) : null, c = has(s, COL) ? lineIndex(s, COL, n) : null;
     if (r != null) out.push({ t: 'row', p, k: r, ...(neg ? { neg: true } : {}), src });
     if (c != null) out.push({ t: 'col', p, k: c, ...(neg ? { neg: true } : {}), src });
     if (/\bcorner|esquina\b/.test(s) || /\b(edge|border|borde)\b/.test(s)) return null; // not modelled: leave for the AI / JSON
+    // several rooms or objects: only as alternatives (“in X or Y”, “neither X nor Y”); anything else is too ambiguous
+    const alt = /\b(o|u|or|either|ni|nor|neither)\b/.test(s);
+    if ((obs.length > 1 || rms.length > 1) && !alt) return null;
+    const one = (list, names) => list.length > 1 ? list.map(k => names[k].name) : names[list[0]].name;
+    // “the only person sitting on a chair”: nobody else is there
+    const only = !neg && (/\b(only|la unica|el unico|unic[oa]|unicamente|nadie mas|no one else|nobody else)\b/.test(s) || /^(solo|solamente)\b/.test(s));
     if (obs.length) {
       const o = P.objectTypes[obs[0]];
       const beside = has(s, BESIDE), on = has(s, ON);
       const t = beside && !on ? 'beside' : on && !beside ? 'on' : beside ? 'beside' : (o.occ ? 'on' : 'beside');
-      out.push({ t, p, obj: o.name, ...(neg ? { neg: true } : {}), src });
+      out.push({ t, p, obj: one(obs, P.objectTypes), ...(neg ? { neg: true } : {}), ...(only ? { only: true } : {}), src });
     }
-    if (rms.length) out.push({ t: 'room', p, room: P.rooms[rms[0]].name, ...(neg && !obs.length ? { neg: true } : {}), src });
+    if (rms.length) out.push({ t: 'room', p, room: one(rms, P.rooms), ...(neg && !obs.length ? { neg: true } : {}), ...(only && !obs.length ? { only: true } : {}), src });
+    if (only && !obs.length && !rms.length) for (const c of out) if (c.t === 'row' || c.t === 'col') c.only = true;
     return out.length ? out : null;
   }
 

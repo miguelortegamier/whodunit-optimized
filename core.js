@@ -22,18 +22,19 @@ const Core = (() => {
       const o = { ...c, id: k };
       if ('p' in c) o.P = pIdx(c.p);
       if ('q' in c) o.Q = pIdx(c.q);
-      if ('room' in c) o.R = rIdx(c.room);
-      if ('obj' in c) o.O = oIdx(c.obj);
+      // room / obj may be a list: “in the kitchen or the garden” → any of them
+      if ('room' in c) { o.Rs = [].concat(c.room).map(rIdx); o.R = o.Rs[0]; }
+      if ('obj' in c) { o.Os = [].concat(c.obj).map(oIdx); o.O = o.Os[0]; }
       if ((c.t === 'row' || c.t === 'col') && !(c.k >= 1 && c.k <= n)) err(c.t === 'row' ? 'Clue {i}: row {k} out of range' : 'Clue {i}: column {k} out of range', { i: k + 1, k: c.k });
       return o;
     });
     // conjunto de celdas para pistas unarias
     for (const c of clues) {
-      if (c.t === 'room') c.S = cells.filter(d => d.r === c.R);
+      if (c.t === 'room') c.S = cells.filter(d => c.Rs.includes(d.r));
       if (c.t === 'row') c.S = cells.filter(d => d.i === c.k - 1);
       if (c.t === 'col') c.S = cells.filter(d => d.j === c.k - 1);
-      if (c.t === 'on') c.S = cells.filter(d => d.o === c.O);
-      if (c.t === 'beside') c.S = cells.filter(d => nb(d).some(e => e.o === c.O));
+      if (c.t === 'on') c.S = cells.filter(d => c.Os.includes(d.o));
+      if (c.t === 'beside') c.S = cells.filter(d => nb(d).some(e => c.Os.includes(e.o)));
     }
     return { P, n, N, V: P.victim, cells, at, occ, nb, clues, errors, errs, R: P.rooms.length };
   }
@@ -71,6 +72,8 @@ const Core = (() => {
         const vs = c.S.filter(occ).map(d => X(c.P, d));
         if (!vs.length) { if (!c.neg) add(tag, '0 ' + X(c.P, free[0]), '= 1'); continue; }
         add(tag, sum(vs), c.neg ? '= 0' : '= 1');
+        // only: true → nobody else is in that set of squares (“the only person sitting on a chair”)
+        if (c.only && !c.neg) { const ws = [...Array(N).keys()].filter(q => q !== c.P).flatMap(q => c.S.filter(occ).map(d => X(q, d))); if (ws.length) add(`${tag}_only`, sum(ws), '= 0'); }
       } else if (c.t === 'sameRoom') {
         for (let r = 0; r < R; r++) {
           const a = inRoom(c.P, r), b = inRoom(c.Q, r); if (!a.length && !b.length) continue;
@@ -137,7 +140,9 @@ const Core = (() => {
     const roomPeople = r => pos.filter((x, p) => x && x.r === r).length;
     let ok;
     switch (c.t) {
-      case 'room': case 'row': case 'col': case 'on': case 'beside': ok = c.S.includes(a); break;
+      case 'room': case 'row': case 'col': case 'on': case 'beside':
+        if (c.only && !c.neg) return c.S.includes(a) && pos.every((x, q) => q === c.P || !x || !c.S.includes(x));
+        ok = c.S.includes(a); break;
       case 'sameRoom': ok = a.r === b.r; break;
       case 'alone': ok = roomPeople(a.r) === 1; return ok;
       case 'aloneWith': return a.r === b.r && roomPeople(a.r) === 2;
@@ -152,7 +157,7 @@ const Core = (() => {
     }
     return c.neg ? !ok : ok;
   }
-  const needs = c => c.t === 'roomCount' || c.t === 'company' || c.t === 'alone' || c.t === 'aloneWith' ? 'all' : ('Q' in c ? [c.P, c.Q] : [c.P]);
+  const needs = c => c.t === 'roomCount' || c.t === 'company' || c.only || c.t === 'alone' || c.t === 'aloneWith' ? 'all' : ('Q' in c ? [c.P, c.Q] : [c.P]);
   function victimOk(W, pos) {
     const v = pos[W.V]; return pos.filter(x => x.r === v.r).length === 2;
   }
@@ -185,13 +190,17 @@ const Core = (() => {
   function describe(c, lang = 'en') {
     if (lang === 'es') return describeEs(c);
     const no = c.neg ? 'not ' : '', lc = x => String(x ?? '').toLowerCase();
+    // lists: “in the kitchen or the garden”, “in neither the kitchen nor the garden”
+    const many = x => [].concat(x).length > 1;
+    const listEn = (x, art) => [].concat(x).map(y => art + lc(y)).join(c.neg ? ' nor ' : ' or ');
+    const onlyEn = c.only && !c.neg ? ' (nobody else was)' : '';
     const n = (k, w) => `${k} ${w}${Math.abs(k) === 1 ? '' : 's'}`;
     switch (c.t) {
-      case 'room': return `${c.p} was ${no}in the ${lc(c.room)}`;
-      case 'row': return `${c.p} was ${no}in row ${c.k}`;
-      case 'col': return `${c.p} was ${no}in column ${c.k}`;
-      case 'on': return `${c.p} was ${no}on a ${lc(c.obj)}`;
-      case 'beside': return `${c.p} was ${no}beside a ${lc(c.obj)}`;
+      case 'room': return many(c.room) ? `${c.p} was in ${c.neg ? 'neither ' : ''}${listEn(c.room, 'the ')}` : `${c.p} was ${no}in the ${lc(c.room)}${onlyEn}`;
+      case 'row': return `${c.p} was ${no}in row ${c.k}${onlyEn}`;
+      case 'col': return `${c.p} was ${no}in column ${c.k}${onlyEn}`;
+      case 'on': return many(c.obj) ? `${c.p} was on ${c.neg ? 'neither ' : ''}${listEn(c.obj, 'a ')}` : `${c.p} was ${no}on a ${lc(c.obj)}${onlyEn}`;
+      case 'beside': return many(c.obj) ? `${c.p} was beside ${c.neg ? 'neither ' : ''}${listEn(c.obj, 'a ')}` : `${c.p} was ${no}beside a ${lc(c.obj)}${onlyEn}`;
       case 'sameRoom': return `${c.p} was ${c.neg ? 'not in the same room as' : 'in the same room as'} ${c.q}`;
       case 'alone': return `${c.p} was alone in the room`;
       case 'aloneWith': return `${c.p} was alone with ${c.q}`;
@@ -207,13 +216,15 @@ const Core = (() => {
   }
   function describeEs(c) {
     const no = c.neg ? 'no ' : '', lc = x => String(x ?? '').toLowerCase();
+    const orEs = (x, f) => [].concat(x).map(f).join(c.neg ? ' ni ' : ' o ');
+    const onlyEs = c.only && !c.neg ? ' (y nadie más)' : '';
     const n = (k, w, ws) => `${k} ${Math.abs(k) === 1 ? w : ws}`;
     switch (c.t) {
-      case 'room': return `${c.p} ${no}estaba en la habitación ${c.room}`;
-      case 'row': return `${c.p} ${no}estaba en la fila ${c.k}`;
-      case 'col': return `${c.p} ${no}estaba en la columna ${c.k}`;
-      case 'on': return `${c.p} ${no}estaba sobre una casilla con ${lc(c.obj)}`;
-      case 'beside': return `${c.p} ${no}estaba junto a una casilla con ${lc(c.obj)}`;
+      case 'room': return `${c.p} ${no}estaba en la habitación ${orEs(c.room, x => x)}${onlyEs}`;
+      case 'row': return `${c.p} ${no}estaba en la fila ${c.k}${onlyEs}`;
+      case 'col': return `${c.p} ${no}estaba en la columna ${c.k}${onlyEs}`;
+      case 'on': return `${c.p} ${no}estaba sobre una casilla con ${orEs(c.obj, lc)}${onlyEs}`;
+      case 'beside': return `${c.p} ${no}estaba junto a una casilla con ${orEs(c.obj, lc)}${onlyEs}`;
       case 'sameRoom': return `${c.p} ${c.neg ? 'no estaba en la misma habitación que' : 'estaba en la misma habitación que'} ${c.q}`;
       case 'alone': return `${c.p} estaba solo/a en su habitación`;
       case 'aloneWith': return `${c.p} estaba a solas con ${c.q}`;
@@ -229,7 +240,7 @@ const Core = (() => {
   }
   // comprobación de una pista con posiciones parciales: true / false / null (aún no se puede saber)
   function status(W, c, pos) {
-    const need = c.t === 'roomCount' || c.t === 'company' || c.t === 'alone' || c.t === 'aloneWith' ? [...Array(W.N).keys()] : ('Q' in c ? [c.P, c.Q] : [c.P]);
+    const need = c.t === 'roomCount' || c.t === 'company' || c.only || c.t === 'alone' || c.t === 'aloneWith' ? [...Array(W.N).keys()] : ('Q' in c ? [c.P, c.Q] : [c.P]);
     if (need.some(p => !pos[p])) return null;
     return check(W, c, pos);
   }

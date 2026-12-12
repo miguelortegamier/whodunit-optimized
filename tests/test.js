@@ -34,6 +34,12 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
   T({ t: 'company', p: 'Diego', count: 1, suspects: true }, 'Infeasible'); // …but Victor is not a suspect
   T({ t: 'company', p: 'Elena', count: 0, suspects: true }, 'Optimal');
   T({ t: 'company', p: 'Elena', count: 1, suspects: true }, 'Infeasible');
+  T({ t: 'room', p: 'Clara', room: ['Kitchen', 'Bathroom'] }, 'Optimal');        // either room
+  T({ t: 'room', p: 'Clara', room: ['Kitchen', 'Garden'] }, 'Infeasible');
+  T({ t: 'room', p: 'Clara', room: ['Kitchen', 'Garden'], neg: true }, 'Optimal'); // neither
+  T({ t: 'on', p: 'Anna', obj: 'Rug', only: true }, 'Optimal');                  // nobody else on a rug
+  T({ t: 'on', p: 'Diego', obj: 'Bed', only: true }, 'Optimal');
+  T({ t: 'room', p: 'Diego', room: 'Bedroom', only: true }, 'Infeasible');        // Victor is there too
 })();
 
 // Staff roster model

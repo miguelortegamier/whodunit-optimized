@@ -80,7 +80,7 @@ async function render(page, act) {
   const walker = d.createTreeWalker(d.body, 4);
   for (let n; (n = walker.nextNode());) {
     const x = n.nodeValue.trim(), el = n.parentElement;
-    if (!x || el.closest('script,style,[translate="no"],pre,textarea,.src')) continue;
+    if (!x || el.closest('script,style,[translate="no"],pre,code,textarea,.src')) continue; // code (JSON keys) stays as written
     if (ENGLISH.test(x)) english.push(x.slice(0, 120));
   }
   for (const el of d.querySelectorAll('[aria-label],[title],[placeholder]')) for (const a of ['aria-label', 'title', 'placeholder']) {

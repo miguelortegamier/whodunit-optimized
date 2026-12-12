@@ -34,6 +34,14 @@ for(let it=0;it<iters;it++){
     else{S.push([`${name(p)} no estaba en la misma habitación que ${name(q)}.`,{t:'sameRoom',P:p,Q:q,neg:true}]);S.push([`${name(p)} was not in the same room as ${name(q)}.`,{t:'sameRoom',P:p,Q:q,neg:true}]);}
     if(W.nb(c).includes(d)){S.push([`${name(p)} estaba al lado de ${name(q)}.`,{t:'adjacent',P:p,Q:q}]);S.push([`${name(p)} was next to ${name(q)}.`,{t:'adjacent',P:p,Q:q}]);}
     const inRoom=T.filter(x=>x.r===c.r).length;
+    { // alternatives and “only”
+      const R=P.rooms.length, other=pick([...Array(R).keys()].filter(r=>r!==c.r)), two=rnd()<.5?[c.r,other]:[other,c.r];
+      S.push([`${name(p)} estaba en ${pick(['la','el'])} ${lcR(two[0])} o en ${pick(['la','el'])} ${lcR(two[1])}.`,{t:'room',P:p}]);
+      S.push([`${name(p)} was in either the ${lcR(two[0])} or the ${lcR(two[1])}.`,{t:'room',P:p}]);
+      const nots=[...Array(R).keys()].filter(r=>r!==c.r); if(nots.length>=2){const [x,y]=[pick(nots),pick(nots)]; if(x!==y) S.push([`${name(p)} no estaba ni en ${pick(['la','el'])} ${lcR(x)} ni en ${pick(['la','el'])} ${lcR(y)}.`,{t:'room',P:p}]);}
+      if(c.o!=null&&W.occ(c)&&T.every((x,q)=>q===p||x.o!==c.o)){S.push([`${name(p)} era la única persona sobre ${art[obj(c.o)]||'una'} ${lcO(c.o)}.`,{t:'on',P:p}]);S.push([`Solo ${name(p)} estaba sobre ${art[obj(c.o)]||'una'} ${lcO(c.o)}.`,{t:'on',P:p}]);}
+      if(T.every((x,q)=>q===p||x.r!==c.r)){S.push([`${name(p)} era la única persona en ${pick(['la','el'])} ${lcR(c.r)}.`,{t:'room',P:p}]);S.push([`${name(p)} estaba en ${pick(['la','el'])} ${lcR(c.r)}, solo.`,{t:'room',P:p}]);S.push([`${name(p)} was alone in the ${lcR(c.r)}.`,{t:'room',P:p}]);}
+    }
     { const others=inRoom-1, vicHere=p!==W.V&&T[W.V].r===c.r;
       if(others>=1&&!vicHere){S.push([`${name(p)} estaba en ${pick(['la','el'])} ${lcR(c.r)} con ${others===1?'otro sospechoso':'otros '+numEs[others]+' sospechosos'}.`,{t:'company',P:p}]);S.push([`${name(p)} was with ${others===1?'another suspect':numEn[others]+' other suspects'}.`,{t:'company',P:p}]);}
       if(others>=1){S.push([`${name(p)} estaba con ${others===1?'otra persona':numEs[others]+' personas más'}.`,{t:'company',P:p}]);S.push([`${name(p)} was in the ${lcR(c.r)} with ${others===1?'one other person':numEn[others]+' other people'}.`,{t:'company',P:p}]);}
@@ -47,7 +55,7 @@ for(let it=0;it<iters;it++){
       for(const k of X.clues){
         const TX=T.map(c=>X.at(c.i,c.j)); const holds=Core.check(X,k,TX);
         const who=[k.P,k.Q].filter(x=>x!=null).sort().join(), want=[exp.P,exp.Q].filter(x=>x!=null).sort().join();
-        if(!holds||who!==want||(k.t!==exp.t&&!(exp.t==='company'&&k.t==='room'))) bad.push([!holds?'FALSE':'WRONG',s,JSON.stringify(r.clues.map(({src,...z})=>z))]);
+        if(!holds||who!==want||(k.t!==exp.t&&!(exp.t==='company'&&k.t==='room')&&!(exp.t==='room'&&k.t==='alone'))) bad.push([!holds?'FALSE':'WRONG',s,JSON.stringify(r.clues.map(({src,...z})=>z))]);
       }
     }
   }

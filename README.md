@@ -31,7 +31,7 @@ Choose an **interpreter**:
 
 | Interpreter | Key | Notes |
 |---|---|---|
-| **Rules** (default) | none | Built-in patterns in English and Spanish: on / beside an object, room, row, column, north / south / east / west of someone (with or without a distance), next to, same or different room, alone, alone with, with another suspect, nobody in a room. Instant, offline, deterministic. |
+| **Rules** (default) | none | Built-in patterns in English and Spanish: on / beside an object, room, row, column, north / south / east / west of someone (with or without a distance), next to, same or different room, alone, alone with, with another suspect, the only one on / in…, one room or another, nobody in a room. Instant, offline, deterministic. |
 | Claude | none | Only when the page is opened inside claude.ai. |
 | Pollinations | optional | Free; works without a key at a low, per-network rate. A key from enter.pollinations.ai raises it. |
 | Groq | free | `openai/gpt-oss-120b` in JSON mode; key at console.groq.com/keys. |
@@ -48,7 +48,8 @@ Variables `x[p,i,j] ∈ {0,1}` = 1 if person *p* stands on square (*i*, *j*), cr
 | Each person on one square | Σ<sub>c</sub> x<sub>p,c</sub> = 1 ∀p |
 | One person per row / column | Σ<sub>p</sub> Σ<sub>j</sub> x<sub>p,i,j</sub> = 1 ∀i ; Σ<sub>p</sub> Σ<sub>i</sub> x<sub>p,i,j</sub> = 1 ∀j |
 | The victim’s room holds exactly one other person (the murderer) | big-M pair per room, with y<sub>p,r</sub> = Σ<sub>c∈r</sub> x<sub>p,c</sub> |
-| Single-person clues (room, row, column, on / beside an object) | Σ<sub>c∈S</sub> x<sub>p,c</sub> = 1 (or = 0 when negated) |
+| Single-person clues (room, row, column, on / beside an object; S may join several rooms or objects for “X or Y”) | Σ<sub>c∈S</sub> x<sub>p,c</sub> = 1 (or = 0 when negated) |
+| “The only one” on / in S | also Σ<sub>q≠p</sub> Σ<sub>c∈S</sub> x<sub>q,c</sub> = 0 |
 | Same room | y<sub>p,r</sub> = y<sub>q,r</sub> ∀r |
 | Row / column distances | Σ i·x<sub>p,c</sub> − Σ i·x<sub>q,c</sub> = d (or ≤ −1 for “north of”) |
 | Next to another person | x<sub>p,c</sub> ≤ Σ<sub>c′∈N(c)</sub> x<sub>q,c′</sub> ∀c |
@@ -73,7 +74,7 @@ Variables `x[p,i,j] ∈ {0,1}` = 1 if person *p* stands on square (*i*, *j*), cr
 }
 ```
 
-Clue types (`t`): `room`, `row`, `col`, `on`, `beside` (person `p`), `sameRoom`, `adjacent`, `rowLess`, `colLess` (`p`, `q`; accept `"neg": true`), `rowDiff`, `colDiff` (`p`, `q`, `d` = row(p) − row(q)), `alone` (`p`), `aloneWith` (`p`, `q`), `roomCount` (`room`, `count`), `company` (`p`, `count`, `suspects`: p's room holds exactly `count` other people; with `suspects: true` none of them is the victim).
+Clue types (`t`): `room`, `row`, `col`, `on`, `beside` (person `p`), `sameRoom`, `adjacent`, `rowLess`, `colLess` (`p`, `q`; accept `"neg": true`), `rowDiff`, `colDiff` (`p`, `q`, `d` = row(p) − row(q)), `alone` (`p`), `aloneWith` (`p`, `q`), `roomCount` (`room`, `count`), `company` (`p`, `count`, `suspects`: p's room holds exactly `count` other people; with `suspects: true` none of them is the victim). `room` and `obj` accept a list for “X or Y” (with `neg`: neither); `room`, `row`, `col`, `on` and `beside` accept `"only": true` (nobody else there).
 
 ## Files
 
