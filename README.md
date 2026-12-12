@@ -76,12 +76,63 @@ Variables `x[p,i,j] ∈ {0,1}` = 1 if person *p* stands on square (*i*, *j*), cr
 
 Clue types (`t`): `room`, `row`, `col`, `on`, `beside` (person `p`), `sameRoom`, `adjacent`, `rowLess`, `colLess` (`p`, `q`; accept `"neg": true`), `rowDiff`, `colDiff` (`p`, `q`, `d` = row(p) − row(q)), `alone` (`p`), `aloneWith` (`p`, `q`), `roomCount` (`room`, `count`), `company` (`p`, `count`, `suspects`: p's room holds exactly `count` other people; with `suspects: true` none of them is the victim). `room` and `obj` accept a list for “X or Y” (with `neg`: neither); `room`, `row`, `col`, `on` and `beside` accept `"only": true` (nobody else there).
 
+## How a clue becomes a constraint
+
+Every clue goes through three steps. Example: *“H was the only person sitting on a chair.”*
+
+| Step | Result |
+|---|---|
+| 1. Sentence | *H was the only person sitting on a chair.* |
+| 2. Structured clue (JSON) | `{"t": "on", "p": "H", "obj": "Chair", "only": true}` |
+| 3. Set of squares | S = walkable squares with a chair |
+| 4. Linear constraints | Σ<sub>c∈S</sub> x<sub>H,c</sub> = 1 and Σ<sub>q≠H</sub> Σ<sub>c∈S</sub> x<sub>q,c</sub> = 0 |
+
+**1 → 2: the interpreter** (`parser.js`, or an AI that returns the same JSON).
+
+- **Split.** The text is split into lines and sentences. A sentence that names no one continues the previous one on the same line.
+- **Normalise.** Lower case, no accents or punctuation. One- or two-letter names and names that are also common words (A, E, “La”) are matched with their exact capitals.
+- **Recognise.** It looks for the case's people (“the victim” counts as the victim), rooms, and objects (by name and by synonyms of their icon). The first person named is the subject.
+- **Classify**, from the most specific pattern to the most general:
+  - a mention of the murderer: the house rule, or left unparsed;
+  - nobody named, plus a room: `roomCount`;
+  - two people: `aloneWith`, `sameRoom`, `adjacent`, `rowDiff` / `colDiff` (with a distance), `rowLess` / `colLess` (without one);
+  - one person: `company` (“with another suspect”), `alone`, `row` / `col`, `beside` / `on` an object, `room`.
+- **Modifiers.** A negation adds `neg`. “X or Y” (or “neither X nor Y”) turns the room or object into a list. “The only one” adds `only`.
+
+Anything that does not fit with certainty is listed as **not understood**; nothing is guessed.
+
+**2 → 3: sets of squares** (`core.js`, `prepare`). A one-person clue becomes a set S:
+
+| Clue | S |
+|---|---|
+| `room` | the squares of the room, or of several rooms joined |
+| `row`, `col` | the squares of that row or column |
+| `on` | the squares holding the object |
+| `beside` | the squares next to one holding the object, in the same room |
+
+Only walkable squares have variables.
+
+**3 → 4: linear constraints** (`core.js`, `buildLP`). The model uses:
+
+- binary variables x<sub>p,c</sub>;
+- linear expressions y<sub>p,r</sub> = Σ<sub>c∈r</sub> x<sub>p,c</sub> (p is in room r) and row(p) = Σ<sub>c</sub> i<sub>c</sub> x<sub>p,c</sub>;
+- big-M constraints (M = N) for rules that depend on where someone is: the victim's room, `company`, `alone`.
+
+The table in *The integer program* above lists every type. The constraint search engine checks the same structured clues directly instead of writing equations. The tests make sure both engines always agree, and that thousands of randomly generated true clues are parsed into constraints that hold.
+
+**Seeing it in the lab.**
+
+- **Clues:** each constraint is shown in plain words next to its sentence.
+- **Solve → “Show the integer program (LP format)”:** the expanded model, every row labelled (`pista_8`, `pista_8_only`, `victima_max_3`…).
+- **Solve → “Show the model in LaTeX (symbolic)”:** the same model written with sets and sums, rendered on the page. It can be copied, or downloaded as a `.tex` file that compiles as is, including the floor plan and the squares of each set as data.
+
 ## Files
 
 - `index.html`: the story.
 - `lab.html`: the full tool.
 - `core.js`: puzzle model: validation, LP generator, constraint search, clue checks and descriptions.
 - `parser.js`: rule-based clue interpreter (English and Spanish).
+- `latex.js`: the integer program as a symbolic LaTeX document.
 - `roster.js`: staff roster model.
 - `i18n.js`, `i18n.es.js`: language switch and Spanish translations.
 - `og.png`: preview image for links shared in messaging apps.

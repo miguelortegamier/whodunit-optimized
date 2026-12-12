@@ -37,7 +37,7 @@ for (const page of PAGES) {
 // 2. t('…') literals in the code
 {
   const miss = [];
-  for (const f of [...PAGES, 'core.js', 'parser.js', 'roster.js']) {
+  for (const f of [...PAGES, 'core.js', 'parser.js', 'roster.js', 'latex.js']) {
     const src = fs.readFileSync(path.join(root, f), 'utf8');
     for (const m of src.matchAll(/\bt\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)) {
       const k = m[2].replace(/\\n/g, '\n').replace(/\\(['"\\])/g, '$1');

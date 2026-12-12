@@ -81,3 +81,16 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
   const all = CP.parse(P.clues.map(c => c.src).join('\n'), P);
   assert(all.unparsed.length === 0 && Core.solveCP(Core.prepare({ ...P, clues: all.clues }), 2).sols.length === 1, 'rules: the example case parses into a unique solution');
 }
+
+// Symbolic LaTeX model: every clue type produces its formula, with balanced braces
+{
+  const Latex = require('../latex.js');
+  const all = [...P.clues, { t: 'adjacent', p: 'Bruno', q: 'Clara', neg: true }, { t: 'sameRoom', p: 'Anna', q: 'Bruno', neg: true }, { t: 'alone', p: 'Elena' },
+    { t: 'aloneWith', p: 'Diego', q: 'Victor' }, { t: 'roomCount', room: 'Kitchen', count: 1 }, { t: 'rowLess', p: 'Anna', q: 'Elena' }, { t: 'colDiff', p: 'Clara', q: 'Anna', d: 1 },
+    { t: 'company', p: 'Diego', count: 1, suspects: false }, { t: 'on', p: 'Anna', obj: ['Rug', 'Chair'] }, { t: 'row', p: 'Anna', k: 1, only: true }, { t: 'room', p: 'Clara', room: ['Kitchen', 'Bathroom'], neg: true }];
+  const m = Latex.build(Core.prepare({ ...P, clues: all }), { describe: Core.describe });
+  const clues = m.sections.find(s => s.title === 'Clues').items;
+  assert(clues.length === all.length && clues.every(it => it.math), 'latex: every clue type gets a formula');
+  const strip = m.tex.replace(/\\[{}]/g, '');
+  assert((strip.match(/{/g) || []).length === (strip.match(/}/g) || []).length && /\\begin{document}[\s\S]*\\end{document}/.test(m.tex), 'latex: the .tex document is well formed');
+}

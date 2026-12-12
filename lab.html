@@ -230,6 +230,10 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
       <div class="row" style="margin:6px 0"><button id="copyLP" data-t>Copy model</button><span class="mini" id="lpInfo"></span></div>
       <pre id="lp" translate="no"></pre>
     </details>
+    <details id="texBox" style="margin-top:8px"><summary data-t>Show the model in LaTeX (symbolic)</summary>
+      <div class="row" style="margin:6px 0"><button id="copyTex" data-t>Copy LaTeX</button><button id="downloadTex" data-t>Download .tex</button><span class="mini" data-t>The same model written with sets and sums, ready for a class handout.</span></div>
+      <div id="texView" class="texview"></div>
+    </details>
   </div>
 </section>
 </main>
@@ -239,6 +243,7 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
 <script src="i18n.js"></script>
 <script src="core.js"></script>
 <script src="parser.js"></script>
+<script src="latex.js"></script>
 <script>
 {
 const SAMPLE = {"n": 6, "rooms": [{"name": "Living room", "color": "#f4c95d"}, {"name": "Kitchen", "color": "#8fd1b4"}, {"name": "Bedroom", "color": "#b9a7e8"}, {"name": "Bathroom", "color": "#8cc6ef"}, {"name": "Garden", "color": "#a8d672"}], "objectTypes": [{"name": "Chair", "occ": true, "icon": "chair"}, {"name": "Rug", "occ": true, "icon": "rug"}, {"name": "Bed", "occ": true, "icon": "bed"}, {"name": "Table", "occ": false, "icon": "table"}, {"name": "Plant", "occ": false, "icon": "plant"}, {"name": "Bookshelf", "occ": false, "icon": "shelf"}], "cellRoom": [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [2, 2, 3, 3, 1, 1], [2, 2, 3, 3, 4, 4], [2, 2, 4, 4, 4, 4], [2, 2, 4, 4, 4, 4]], "cellObj": [[null, 1, 1, 3, null, null], [5, null, null, 3, null, null], [5, null, null, null, null, 0], [null, null, null, null, 0, null], [null, 2, null, null, 4, null], [null, 2, null, null, null, null]], "people": [{"name": "Anna"}, {"name": "Bruno"}, {"name": "Clara"}, {"name": "Diego"}, {"name": "Elena"}, {"name": "Victor"}], "victim": 5, "clues": [{"t": "on", "p": "Anna", "obj": "Rug", "src": "Anna was standing on a rug."}, {"t": "beside", "p": "Bruno", "obj": "Table", "src": "Bruno was beside a table."}, {"t": "room", "p": "Clara", "room": "Bathroom", "src": "Clara was in the bathroom."}, {"t": "on", "p": "Diego", "obj": "Bed", "src": "Diego was lying on a bed."}, {"t": "beside", "p": "Elena", "obj": "Plant", "src": "Elena was next to a plant."}], "clueText": "Anna was standing on a rug.\nBruno was beside a table.\nClara was in the bathroom.\nDiego was lying on a bed.\nElena was next to a plant."};
@@ -717,9 +722,41 @@ $('go').onclick = async () => {
   renderBoard(); renderResult();
 };
 $('copyLP').onclick = e => copy($('lp').textContent, e.target);
+// ---------- the model in symbolic LaTeX ----------
+const KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/';
+let katexP = null;
+const loadKatex = () => katexP ||= new Promise((ok, ko) => {
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = KATEX + 'katex.min.css'; document.head.appendChild(l);
+  const sc = document.createElement('script'); sc.src = KATEX + 'katex.min.js'; sc.onload = () => ok(window.katex); sc.onerror = () => { katexP = null; ko(new Error('katex')); };
+  document.body.appendChild(sc);
+});
+const texModel = () => { const W = Core.prepare(P); return W.errors.length ? { W } : { W, ...Latex.build(W, { t, describe: Core.describe, lang: I18n.lang }) }; };
+async function renderTex() {
+  if (!$('texBox').open) return;
+  const m = texModel(), v = $('texView');
+  if (!m.sections) { v.innerHTML = `<div class="msg bad">${errHTML(m.W)}</div>`; return; }
+  let k = null; try { k = await loadKatex(); } catch (e) {}
+  v.innerHTML = m.sections.map((s, i) => `<h4>${esc(s.title)}</h4>` + s.items.map((it, j) =>
+    `<p>${esc(it.note)}</p>${it.math ? `<div class="eq" translate="no" data-s="${i}" data-i="${j}"></div>` : ''}`).join('')).join('') +
+    (k ? '' : `<p class="mini">${t('The formula viewer could not be loaded, so the LaTeX source is shown.')}</p>`);
+  v.querySelectorAll('.eq').forEach(el => {
+    const math = m.sections[+el.dataset.s].items[+el.dataset.i].math;
+    if (k) k.render(`\\begin{gathered}${math}\\end{gathered}`, el, { displayMode: true, throwOnError: false });
+    else { const pre = document.createElement('pre'); pre.textContent = math; el.appendChild(pre); }
+  });
+}
+$('texBox').addEventListener('toggle', renderTex);
+$('copyTex').onclick = e => { const m = texModel(); if (m.tex) copy(m.tex, e.target); };
+$('downloadTex').onclick = () => {
+  const m = texModel(); if (!m.tex) return;
+  const url = URL.createObjectURL(new Blob([m.tex], { type: 'application/x-tex' }));
+  const a = document.createElement('a'); a.href = url; a.download = fileName($('caseName').value.trim() || curName || t('case')).replace(/\.json$/, '.tex');
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+};
+
 
 addEventListener('resize', () => { const b = $('board'); b.style.setProperty('--tf', Math.max(8, Math.min(17, b.clientWidth / P.n * 0.36)).toFixed(1) + 'px'); });
-function renderAll() { renderBoard(); renderSide(); renderClues(); showProv(); renderLibrary(); if (!result) R = null; renderResult(); }
+function renderAll() { renderBoard(); renderSide(); renderClues(); showProv(); renderLibrary(); if (!result) R = null; renderResult(); renderTex(); }
 document.querySelectorAll('a[href="index.html"]').forEach(a => a.addEventListener('click', () => { a.href = 'index.html?lang=' + I18n.lang; }));
 // if the board still holds the untouched example (not a saved case), swap it for the example in the new language
 let sampleSnap = JSON.stringify(sample());
@@ -733,6 +770,9 @@ renderAll();
 }
 </script>
 <style>
+.texview h4{font-size:16px;margin:18px 0 6px}
+.texview p{margin:10px 0 2px;font-size:15px}
+.texview .eq{overflow-x:auto;padding:2px 0}
 table.sol th,table.sol td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:15px}
 table.sol th{font-size:13px;color:var(--mute);font-weight:500}
 </style>
