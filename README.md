@@ -15,7 +15,21 @@ Four acts, designed both to be projected in class (button **Present**: full scre
 
 ## Under the hood (lab.html)
 
-The full tool: draw any case (4 × 4 to 25 × 25), write the clues in any language and let an AI model translate them into constraints (Groq, free, or Anthropic, with your own key), then solve the binary integer program with HiGHS or with a constraint search, check uniqueness with a no-good cut, and inspect the LP model.
+The full tool: draw any case (4 × 4 to 25 × 25), write the clues, solve the binary integer program with HiGHS or with a constraint search, check uniqueness with a no-good cut, and inspect the LP model.
+
+### Turning clues into constraints
+
+Choose an **interpreter**:
+
+| Interpreter | Key | Notes |
+|---|---|---|
+| **Rules** (default) | none | Built-in patterns in English and Spanish: on / beside an object, room, row, column, north / south / east / west of someone (with or without a distance), next to, same or different room, alone, alone with, nobody in a room. Instant, offline, deterministic. |
+| Claude | none | Only when the page is opened inside claude.ai. |
+| Pollinations | optional | Free; works without a key at a low, per-network rate. A key from enter.pollinations.ai raises it. |
+| Groq | free | `openai/gpt-oss-120b` in JSON mode; key at console.groq.com/keys. |
+| Anthropic | paid | `claude-sonnet-5-5`. |
+
+With an AI interpreter, **“Rules first, AI only for what they miss”** (on by default) sends the AI only the sentences the rules could not read. Keys are kept only in the browser's `localStorage` and sent straight to the provider. Whatever the interpreter, the constraints can be reviewed, deleted or edited as JSON before solving.
 
 ### The integer program
 
@@ -57,6 +71,7 @@ Clue types (`t`): `room`, `row`, `col`, `on`, `beside` (person `p`), `sameRoom`,
 - `index.html`: the story.
 - `lab.html`: the full tool.
 - `core.js`: puzzle model: validation, LP generator, constraint search, clue checks and descriptions.
+- `parser.js`: rule-based clue interpreter (English and Spanish).
 - `roster.js`: staff roster model.
 - `og.png`: preview image for links shared in messaging apps.
 - `tests/`: Node tests (`npm install && npm test`).

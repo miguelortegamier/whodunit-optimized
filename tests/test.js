@@ -44,3 +44,25 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
   assert(g.every(x => x.every((s, d) => !(s === 'N' && x[d + 1] === 'M'))), 'roster: no morning after a night');
   assert(h.solve(Roster.buildLP({ ...base, rules: { ...base.rules, maxDays: 5 } })).Status === 'Infeasible', 'roster: 5-day cap is infeasible (30 < 35 shifts)');
 })();
+
+// Rule-based clue interpreter (English and Spanish)
+{
+  const CP = require('../parser.js');
+  const T = [
+    ['Anna was standing on a rug.', { t: 'on', p: 'Anna', obj: 'Rug' }],
+    ['Bruno estaba junto a una mesa.', { t: 'beside', p: 'Bruno', obj: 'Table' }],
+    ['Clara was in the bathroom.', { t: 'room', p: 'Clara', room: 'Bathroom' }],
+    ['Elena was two rows south of Anna.', { t: 'rowDiff', p: 'Elena', q: 'Anna', d: 2 }],
+    ['Elena was to the right of Diego.', { t: 'colLess', p: 'Diego', q: 'Elena' }],
+    ['Anna no estaba en la misma habitación que Bruno.', { t: 'sameRoom', p: 'Anna', q: 'Bruno', neg: true }],
+    ['Diego was alone with Victor.', { t: 'aloneWith', p: 'Diego', q: 'Victor' }],
+    ['Nobody was in the kitchen.', { t: 'roomCount', room: 'Kitchen', count: 0 }],
+    ['Elena estaba en la última columna.', { t: 'col', p: 'Elena', k: 6 }],
+    ['Anna was right next to Bruno.', { t: 'adjacent', p: 'Anna', q: 'Bruno' }]
+  ];
+  const strip = ({ src, ...c }) => c;
+  for (const [s, e] of T) { const r = CP.parse(s, P); assert(r.clues.length === 1 && JSON.stringify(strip(r.clues[0])) === JSON.stringify(e), `rules: “${s}”`); }
+  assert(CP.parse('The gardener saw Anna and Bruno whispering by the window.', P).clues.length === 0, 'rules: leave unclear sentences for the AI');
+  const all = CP.parse(P.clues.map(c => c.src).join('\n'), P);
+  assert(all.unparsed.length === 0 && Core.solveCP(Core.prepare({ ...P, clues: all.clues }), 2).sols.length === 1, 'rules: the example case parses into a unique solution');
+}

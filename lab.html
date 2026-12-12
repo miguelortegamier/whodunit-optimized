@@ -11,6 +11,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f7f6f2,#131313);--ink:light-dark(#151515,#ecebe6);--mute:light-dark(#5d5b55,#a9a69e);--line:light-dark(#d9d6cd,#34332f);--panel:light-dark(#ffffff,#1d1d1c);--red:#d7263d;--tape:#f2c230}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{margin:0;line-height:1.1;font-weight:600}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -153,21 +154,31 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
   <!-- PISTAS -->
   <div data-pane="clues" hidden>
     <h2>Clues</h2>
-    <p class="lead">Write them as they appear in the puzzle, one per line, in any language. An AI model translates them into constraints you can review before solving.</p>
+    <p class="lead">Write them as they appear in the puzzle, one per line, in any language. Built-in rules, or an AI model if you prefer, translate them into constraints you can review before solving.</p>
     <textarea id="clueText" placeholder="Anna was standing on a rug.&#10;Bruno was exactly one row north of Clara."></textarea>
+    <div class="interp" style="margin:12px 0 4px">
+      <div class="row">
+        <label for="prov">Interpreter</label>
+        <select id="prov">
+          <option value="rules">Rules (no AI, no key)</option>
+          <option value="claude" id="optClaude" hidden>Claude (inside claude.ai)</option>
+          <option value="pollinations">Pollinations (AI, no key needed)</option>
+          <option value="groq">Groq (AI, free key)</option>
+          <option value="anthropic">Anthropic (AI, paid key)</option>
+        </select>
+        <label class="chk" id="hybridL"><input type="checkbox" id="hybrid" checked> Rules first, AI only for what they miss</label>
+      </div>
+      <div id="aiBox" class="row" style="margin-top:8px">
+        <input id="model" aria-label="Model" style="flex:1 1 160px">
+        <input id="apiKey" type="password" autocomplete="off" aria-label="API key" style="flex:2 1 220px">
+        <button id="forgetKey">Forget key</button>
+      </div>
+      <p class="mini" id="provHelp"></p>
+    </div>
     <div class="row" style="margin-top:10px">
       <button id="interpret" class="pri">Interpret clues</button>
       <span id="intMsg" class="mini"></span>
     </div>
-    <details id="keyBox" hidden open style="margin-top:10px"><summary>AI provider for interpreting clues</summary>
-      <div class="row">
-        <label for="prov">Provider</label>
-        <select id="prov"><option value="groq">Groq (free)</option><option value="anthropic">Anthropic</option></select>
-        <input id="model" aria-label="Model" style="flex:1 1 200px">
-      </div>
-      <div class="row" style="margin-top:8px"><input id="apiKey" type="password" autocomplete="off" aria-label="API key" style="flex:1 1 220px"><button id="forgetKey">Forget key</button></div>
-      <p class="mini" id="provHelp"></p>
-    </details>
     <div class="group" style="margin-top:18px">
       <h3>Constraints <span class="mini" id="clueCount"></span></h3>
       <div id="clueList"></div>
@@ -203,6 +214,7 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
 <footer style="max-width:1240px;margin:auto;padding:0 20px 40px;color:var(--mute);font-size:14px"><p>Inspired by <a href="https://murdoku.com/" target="_blank" rel="noopener">Murdoku</a> by Manuel Garand. Murdoku™ is a trademark of Digivoid Studios Inc. This is an independent, non-commercial educational demo, not affiliated with or endorsed by them. Provided as is.</p></footer>
 
 <script src="core.js"></script>
+<script src="parser.js"></script>
 <script>
 {
 const SAMPLE = {"n": 6, "rooms": [{"name": "Living room", "color": "#f4c95d"}, {"name": "Kitchen", "color": "#8fd1b4"}, {"name": "Bedroom", "color": "#b9a7e8"}, {"name": "Bathroom", "color": "#8cc6ef"}, {"name": "Garden", "color": "#a8d672"}], "objectTypes": [{"name": "Chair", "occ": true, "icon": "chair"}, {"name": "Rug", "occ": true, "icon": "rug"}, {"name": "Bed", "occ": true, "icon": "bed"}, {"name": "Table", "occ": false, "icon": "table"}, {"name": "Plant", "occ": false, "icon": "plant"}, {"name": "Bookshelf", "occ": false, "icon": "shelf"}], "cellRoom": [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [2, 2, 3, 3, 1, 1], [2, 2, 3, 3, 4, 4], [2, 2, 4, 4, 4, 4], [2, 2, 4, 4, 4, 4]], "cellObj": [[null, 1, 1, 3, null, null], [5, null, null, 3, null, null], [5, null, null, null, null, 0], [null, null, null, null, 0, null], [null, 2, null, null, 4, null], [null, 2, null, null, null, null]], "people": [{"name": "Anna"}, {"name": "Bruno"}, {"name": "Clara"}, {"name": "Diego"}, {"name": "Elena"}, {"name": "Victor"}], "victim": 5, "clues": [{"t": "on", "p": "Anna", "obj": "Rug", "src": "Anna was standing on a rug."}, {"t": "beside", "p": "Bruno", "obj": "Table", "src": "Bruno was beside a table."}, {"t": "room", "p": "Clara", "room": "Bathroom", "src": "Clara was in the bathroom."}, {"t": "on", "p": "Diego", "obj": "Bed", "src": "Diego was lying on a bed."}, {"t": "beside", "p": "Elena", "obj": "Plant", "src": "Elena was next to a plant."}], "clueText": "Anna was standing on a rug.\nBruno was beside a table.\nClara was in the bathroom.\nDiego was lying on a bed.\nElena was next to a plant."};
@@ -386,54 +398,73 @@ $('applyClues').onclick = () => { try { const c = JSON.parse($('clueJson').value
 
 let samplerP = null;
 const PROV = {
-  groq: { key: 'gsk_…', model: 'openai/gpt-oss-120b',
-    help: 'Free key (no card needed) at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. The free plan has per-minute and per-day limits.' },
-  anthropic: { key: 'sk-ant-…', model: 'claude-sonnet-5-5',
+  rules: { help: 'Built-in rules for the usual clue patterns, in English or Spanish: on / beside an object, in a room, row or column, north / south / east / west of someone, next to, same or different room, alone, alone with, nobody in a room. Instant, offline and free. Anything it does not understand is listed so you can rephrase it, write it as JSON, or let an AI handle it.' },
+  claude: { help: 'Uses Claude directly, because this page is open inside claude.ai. No key needed.' },
+  pollinations: { model: 'openai', key: 'optional key (sk_… or pk_…)',
+    help: 'Free and open source. Works without a key at a low rate (about one request every few seconds, shared per network), so a whole class on one wifi may hit the limit. A key from <a href="https://enter.pollinations.ai" target="_blank" rel="noopener">enter.pollinations.ai</a> raises it.' },
+  groq: { model: 'openai/gpt-oss-120b', key: 'gsk_…',
+    help: 'Free key, no card, at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. Fast and reliable, with per-minute and per-day limits.' },
+  anthropic: { model: 'claude-sonnet-5-5', key: 'sk-ant-…',
     help: 'Paid key at <a href="https://console.anthropic.com/" target="_blank" rel="noopener">console.anthropic.com</a>.' }
 };
-let AI = { prov: 'groq', keys: {}, models: {} };
-try { Object.assign(AI, JSON.parse(localStorage.getItem('murdoku-ai')) || {}); const old = localStorage.getItem('murdoku-apikey'); if (old && !AI.keys.anthropic) AI.keys.anthropic = old; } catch (e) {}
-const saveAI = () => { try { localStorage.setItem('murdoku-ai', JSON.stringify(AI)) } catch (e) {} };
+let AI = { prov: 'rules', hybrid: true, keys: {}, models: {} };
+try {
+  const v2 = JSON.parse(localStorage.getItem('whodunit-ai-v2') || 'null');
+  if (v2) Object.assign(AI, v2);
+  else { const v1 = JSON.parse(localStorage.getItem('murdoku-ai') || 'null'); if (v1) { AI.keys = v1.keys || {}; AI.models = v1.models || {}; } }
+} catch (e) {}
+const saveAI = () => { try { localStorage.setItem('whodunit-ai-v2', JSON.stringify(AI)) } catch (e) {} };
+const claudeAvail = () => !!window.claude?.use;
+if (claudeAvail()) $('optClaude').hidden = false;
+if (AI.prov === 'claude' && !claudeAvail()) AI.prov = 'rules';
 function showProv() {
-  const p = PROV[AI.prov];
-  $('prov').value = AI.prov; $('apiKey').placeholder = 'API key (' + p.key + ')';
-  $('apiKey').value = AI.keys[AI.prov] || ''; $('model').value = AI.models[AI.prov] || p.model;
-  $('provHelp').innerHTML = p.help + ' The key is stored only in this browser and sent straight to the provider; avoid shared computers.';
+  const id = AI.prov, p = PROV[id], ai = id !== 'rules';
+  $('prov').value = id;
+  $('hybridL').hidden = !ai; $('hybrid').checked = AI.hybrid;
+  $('aiBox').hidden = !(ai && id !== 'claude');
+  if (p.model) { $('model').value = AI.models[id] || p.model; $('apiKey').placeholder = 'API key (' + p.key + ')'; $('apiKey').value = AI.keys[id] || ''; }
+  $('provHelp').innerHTML = p.help + (ai && id !== 'claude' ? ' Keys are stored only in this browser and sent straight to the provider; avoid shared computers.' : '');
 }
 showProv();
 $('prov').onchange = e => { AI.prov = e.target.value; saveAI(); showProv(); };
+$('hybrid').onchange = e => { AI.hybrid = e.target.checked; saveAI(); };
 $('apiKey').onchange = e => { AI.keys[AI.prov] = e.target.value.trim(); saveAI(); };
 $('model').onchange = e => { AI.models[AI.prov] = e.target.value.trim(); saveAI(); };
 $('forgetKey').onclick = () => { delete AI.keys[AI.prov]; saveAI(); showProv(); };
-if (!window.claude?.use) $('keyBox').hidden = false;
 const pickJSON = txt => { const m = String(txt).match(/\{[\s\S]*\}|\[[\s\S]*\]/); if (!m) throw { message: 'the reply contained no JSON' }; return JSON.parse(m[0]); };
 async function post(url, headers, body) {
   let r;
   try { r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }); }
   catch (e) { throw { message: 'could not reach the provider (network or browser blocking?)' }; }
-  const j = await r.json().catch(() => ({}));
-  if (r.status === 429) throw { message: 'the provider’s usage limit was reached; wait a minute' };
-  if (!r.ok) throw { message: j.error?.message || ('error HTTP ' + r.status) };
+  const txt = await r.text(); let j = {}; try { j = JSON.parse(txt); } catch (e) { j = { raw: txt }; }
+  if (r.status === 429) throw { message: 'the provider’s rate limit was reached; wait a minute or use another interpreter' };
+  if (!r.ok) throw { message: j.error?.message || j.error || j.message || ('HTTP error ' + r.status) };
   return j;
 }
-async function viaApi(prompt) {
-  const key = (AI.keys[AI.prov] || '').trim(), model = AI.models[AI.prov] || PROV[AI.prov].model;
+async function askAI(prompt) {
+  const id = AI.prov, key = (AI.keys[id] || '').trim(), model = AI.models[id] || PROV[id].model;
+  const msgs = [{ role: 'user', content: prompt }];
+  if (id === 'claude') {
+    const s = await (samplerP ||= window.claude.use('sample'));
+    if (!s) throw { message: 'Claude is not available here: choose another interpreter' };
+    return s.json(prompt, { modelTier: 'default' });
+  }
+  if (id === 'pollinations') {
+    const j = key
+      ? await post('https://gen.pollinations.ai/v1/chat/completions', { authorization: 'Bearer ' + key }, { model, messages: msgs, temperature: 0 })
+      : await post('https://text.pollinations.ai/openai', {}, { model, messages: msgs, temperature: 0, referrer: 'whodunit-optimized' });
+    return pickJSON(j.choices?.[0]?.message?.content ?? j.raw ?? '');
+  }
   if (!key) throw { message: 'enter the API key in the box below' };
-  if (AI.prov === 'groq') {
+  if (id === 'groq') {
     const j = await post('https://api.groq.com/openai/v1/chat/completions', { authorization: 'Bearer ' + key },
-      { model, temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] });
+      { model, temperature: 0, response_format: { type: 'json_object' }, messages: msgs });
     return pickJSON(j.choices?.[0]?.message?.content || '');
   }
   const j = await post('https://api.anthropic.com/v1/messages', { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-    { model, max_tokens: 4000, messages: [{ role: 'user', content: prompt }] });
+    { model, max_tokens: 4000, messages: msgs });
   return pickJSON((j.content || []).map(c => c.text || '').join(''));
 }
-const sampler = () => samplerP ||= (async () => {
-  const s = window.claude?.use ? await window.claude.use('sample') : null;
-  if (s) return { json: (p, o) => s.json(p, o) };
-  $('keyBox').hidden = false;
-  return { json: p => viaApi(p) };
-})();
 function promptFor(text) {
   return `Translate the clues of a murder-mystery grid puzzle into JSON constraints. The clues may be in any language. Reply ONLY with JSON: {"clues":[...],"unparsed":["sentence you could not translate", ...]}.
 
@@ -465,16 +496,27 @@ ${text}`;
 $('interpret').onclick = async () => {
   const text = $('clueText').value.trim(); if (!text) return;
   const btn = $('interpret'), msg = $('intMsg');
-  const s = await sampler();
-  btn.disabled = true; msg.textContent = 'Interpreting…';
+  let clues = [], un = [], viaAI = 0, note = '';
+  btn.disabled = true;
   try {
-    const out = await s.json(promptFor(text), { modelTier: 'default' });
-    const clues = Array.isArray(out) ? out : out.clues || [];
+    let rest = text;
+    if (AI.prov === 'rules' || AI.hybrid) {
+      const r = ClueParser.parse(text, P); clues = r.clues; un = r.unparsed; rest = un.join('\n');
+    }
+    if (AI.prov !== 'rules' && rest.trim()) {
+      msg.textContent = 'Asking the AI…';
+      try {
+        const out = await askAI(promptFor(rest));
+        const extra = Array.isArray(out) ? out : out.clues || [];
+        viaAI = extra.length; clues = [...clues, ...extra]; un = out.unparsed || [];
+      } catch (e) {
+        note = 'AI: ' + (e.code === 'not_granted' ? 'no permission to ask Claude' : e.code === 'rate_limited' ? 'too many requests, wait a moment' : (e.message || e)) + '.';
+        if (!AI.hybrid) { msg.textContent = note + ' Your constraints were not changed.'; return; }
+        note = ' ' + note;
+      }
+    }
     P.clues = clues; P.clueText = text; result = null; save(); renderAll();
-    const un = out.unparsed || [];
-    msg.textContent = `${clues.length} constraints.` + (un.length ? ` Not understood: ${un.join(' · ')}` : ' Review them, then go to Solve.');
-  } catch (e) {
-    msg.textContent = e.code === 'not_granted' ? 'No permission to ask Claude: use the JSON editor.' : e.code === 'rate_limited' ? 'Too many requests; wait a moment.' : 'Could not interpret: ' + (e.message || e);
+    msg.textContent = `${clues.length} constraints${viaAI ? ` (${viaAI} from the AI)` : ''}.` + (un.length ? ` Not understood: ${un.join(' · ')}` : ' Review them, then go to Solve.') + note;
   } finally { btn.disabled = false; }
 };
 

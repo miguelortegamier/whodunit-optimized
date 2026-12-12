@@ -1,0 +1,150 @@
+// ===== Rule-based clue interpreter (English and Spanish), no AI needed =====
+// parse(text, puzzle) -> { clues: [...], unparsed: [sentence, ...] }
+const ClueParser = (() => {
+  const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[’`]/g, "'").replace(/[^a-z0-9'ñ\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+  const has = (s, re) => re.test(s);
+
+  // furniture synonyms, keyed by icon name
+  const OBJ_SYN = {
+    chair: ['chair', 'chairs', 'seat', 'stool', 'armchair', 'silla', 'sillas', 'asiento', 'taburete', 'sillon'],
+    rug: ['rug', 'rugs', 'carpet', 'mat', 'alfombra', 'alfombras', 'felpudo'],
+    bed: ['bed', 'beds', 'cama', 'camas'],
+    table: ['table', 'tables', 'desk', 'counter', 'mesa', 'mesas', 'escritorio', 'mostrador'],
+    plant: ['plant', 'plants', 'flower', 'flowers', 'tree', 'planta', 'plantas', 'maceta', 'flor', 'flores', 'arbol'],
+    shelf: ['shelf', 'shelves', 'bookshelf', 'bookcase', 'cabinet', 'estanteria', 'estanterias', 'libreria', 'armario', 'estante'],
+    tv: ['tv', 'television', 'tele', 'televisor', 'television'],
+    car: ['car', 'cars', 'coche', 'coches', 'auto', 'automovil'],
+    water: ['puddle', 'water', 'charco', 'agua']
+  };
+  const NUM = { one: 1, a: 1, an: 1, single: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10 };
+  const ORD = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
+    primera: 1, primero: 1, primer: 1, segunda: 2, segundo: 2, tercera: 3, tercero: 3, tercer: 3, cuarta: 4, cuarto: 4, quinta: 5, quinto: 5,
+    sexta: 6, sexto: 6, septima: 7, septimo: 7, octava: 8, octavo: 8, novena: 9, noveno: 9, decima: 10, decimo: 10 };
+
+  const NEG = /\b(not|never|no|nunca|ni|wasn't|weren't|didn't|isn't|nor)\b|n't\b/;
+  const ROW = /\b(?:rows?|filas?)\b/, COL = /\b(?:columns?|columnas?|cols?)\b/;
+  const NORTH = /\b(north|above|up|norte|arriba|encima de|por encima)\b/, SOUTH = /\b(south|below|beneath|under|down|sur|abajo|debajo|por debajo)\b/;
+  const WEST = /\b(west|westward|to the left|left of|on the left|oeste|izquierda)\b/, EAST = /\b(east|eastward|to the right|right of|on the right|este|derecha)\b/;
+  const BESIDE = /\b(beside|next to|by|near|nearby|adjacent|alongside|close to|junto|al lado|cerca|contigu[oa]|pegad[oa])\b/;
+  const ON = /\b(on|onto|upon|sitting|seated|lying|standing on|sobre|encima|sentad[oa]|tumbad[oa]|acostad[oa]|subid[oa])\b/;
+
+  function lookups(P) {
+    const people = P.people.map((p, k) => ({ k, keys: [norm(p.name), norm(p.name).split(' ')[0]] }));
+    const rooms = P.rooms.map((r, k) => {
+      const n = norm(r.name), keys = [n];
+      const w = n.split(' ');
+      if (w.length > 1 && w[w.length - 1] === 'room') keys.push(w.slice(0, -1).join(' '));
+      return { k, keys };
+    });
+    const objs = P.objectTypes.map((o, k) => {
+      const n = norm(o.name);
+      return { k, keys: [...new Set([n, n + 's', n + 'es', ...(OBJ_SYN[o.icon] || [])])] };
+    });
+    return { people, rooms, objs };
+  }
+  // all mentions of a list of entities, in order of appearance
+  function find(s, list) {
+    const hits = [];
+    for (const e of list) {
+      let best = -1;
+      for (const key of e.keys) {
+        if (!key) continue;
+        const m = new RegExp(`(^|[^a-z0-9ñ])${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^a-z0-9ñ])`).exec(s);
+        if (m && (best < 0 || m.index < best)) best = m.index;
+      }
+      if (best >= 0) hits.push({ k: e.k, at: best });
+    }
+    return hits.sort((a, b) => a.at - b.at).map(h => h.k);
+  }
+  const numberNear = (s, re) => {
+    // a number word or digit just before "row(s)/column(s)" (e.g. "two rows", "2 filas")
+    const m = new RegExp(`\\b(\\d+|${Object.keys(NUM).join('|')})\\s+(?:${re.source.replace(/\\b/g, '')})`).exec(s);
+    return m ? (+m[1] || NUM[m[1]]) : null;
+  };
+  function lineIndex(s, re, n) {
+    // "row 3", "fila 3", "third row", "tercera fila", "last/top/bottom row", "first column", "leftmost column"
+    const w = re.source.replace(/\\b/g, '');
+    let m = new RegExp(`(?:${w})\\s+(?:number\\s+|n\\s+|numero\\s+)?(\\d+)`).exec(s); if (m) return +m[1];
+    m = new RegExp(`\\b(${Object.keys(ORD).join('|')}|\\d+(?:st|nd|rd|th|a|o|ª|º))\\s+(?:${w})`).exec(s);
+    if (m) return ORD[m[1]] || parseInt(m[1]);
+    m = new RegExp(`(?:${w})\\s+(${Object.keys(ORD).join('|')})\\b`).exec(s); if (m) return ORD[m[1]];
+    if (new RegExp(`\\b(last|final|ultima|ultimo|bottom|rightmost)\\s+(?:${w})|(?:${w})\\s+(?:de\\s+)?(?:mas\\s+)?(?:abajo|inferior|a la derecha|derecha|ultima)`).test(s)) return n;
+    if (new RegExp(`\\b(top|leftmost|upper)\\s+(?:${w})|(?:${w})\\s+(?:de\\s+)?(?:mas\\s+)?(?:arriba|superior|a la izquierda|izquierda)`).test(s)) return 1;
+    return null;
+  }
+
+  function sentence(raw, P, L) {
+    const s = norm(raw), out = [];
+    const ppl = find(s, L.people), rms = find(s, L.rooms), obs = find(s, L.objs);
+    const name = k => P.people[k].name, neg = has(s, NEG);
+    const src = raw.trim();
+    // --- rooms holding a number of people
+    if (!ppl.length && rms.length === 1) {
+      const room = P.rooms[rms[0]].name;
+      if (/\b(nobody|no one|noone|nadie|empty|vacia|vacio)\b/.test(s)) return [{ t: 'roomCount', room, count: 0, src }];
+      const m = /\b(\d+|one|two|three|four|five|six|uno|una|dos|tres|cuatro|cinco|seis)\s+(people|persons|person|personas|persona|suspects|sospechosos)\b/.exec(s);
+      if (m) return [{ t: 'roomCount', room, count: +m[1] || NUM[m[1]], src }];
+      if (/\b(only one|just one|solo una|una sola|un solo)\b/.test(s)) return [{ t: 'roomCount', room, count: 1, src }];
+      return null;
+    }
+    if (!ppl.length) return null;
+    const p = name(ppl[0]);
+    // --- two people
+    if (ppl.length >= 2) {
+      const q = name(ppl[1]);
+      if (/\b(alone with|a solas con|sol[oa] con|only with)\b/.test(s)) return [{ t: 'aloneWith', p, q, src }];
+      if (/\b(same room|misma habitacion|mismo cuarto|misma sala)\b/.test(s)) return [{ t: 'sameRoom', p, q, ...(neg ? { neg: true } : {}), src }];
+      if (/\b(different room|another room|otra habitacion|distinta habitacion|diferente habitacion|habitacion distinta|habitacion diferente)\b/.test(s)) return [{ t: 'sameRoom', p, q, neg: true, src }];
+      if (/\b(same row|misma fila)\b/.test(s)) return [{ t: 'rowDiff', p, q, d: 0, src }];
+      if (/\b(same column|misma columna)\b/.test(s)) return [{ t: 'colDiff', p, q, d: 0, src }];
+      const qn = norm(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const near = new RegExp(`\\b(?:beside|next to|by|near|adjacent to|alongside|close to|junto a|al lado de|cerca de|contigu[oa] a|pegad[oa] a)\\s+(?:[a-z]+\\s+){0,1}${qn}\\b`);
+      if (near.test(s)) return [{ t: 'adjacent', p, q, ...(neg ? { neg: true } : {}), src }];
+      const north = has(s, NORTH), south = has(s, SOUTH), west = has(s, WEST), east = has(s, EAST);
+      if ((north || south) && !(west || east)) {
+        // one person per row and column: "directly above" can only mean one row up
+        const direct = /\b(directly|immediately|just|right|justo|inmediatamente|justamente)\b/.test(s) && !/\b(somewhere|anywhere)\b/.test(s);
+        const k = numberNear(s, ROW) ?? (direct ? 1 : null);
+        if (k != null) return [{ t: 'rowDiff', p, q, d: north ? -k : k, src }];
+        return [north !== neg ? { t: 'rowLess', p, q, src } : { t: 'rowLess', p: q, q: p, src }];
+      }
+      if ((west || east) && !(north || south)) {
+        const direct = /\b(directly|immediately|just|justo|inmediatamente|justamente)\b/.test(s);
+        const k = numberNear(s, COL) ?? (direct ? 1 : null);
+        if (k != null) return [{ t: 'colDiff', p, q, d: west ? -k : k, src }];
+        return [west !== neg ? { t: 'colLess', p, q, src } : { t: 'colLess', p: q, q: p, src }];
+      }
+      return null;
+    }
+    // --- one person
+    if (/\b(alone|by (him|her|them)self|on (his|her|their) own|sol[oa]|a solas)\b/.test(s) && !obs.length && !rms.length) return [{ t: 'alone', p, src }];
+    const n = P.n;
+    const r = has(s, ROW) ? lineIndex(s, ROW, n) : null, c = has(s, COL) ? lineIndex(s, COL, n) : null;
+    if (r != null) out.push({ t: 'row', p, k: r, ...(neg ? { neg: true } : {}), src });
+    if (c != null) out.push({ t: 'col', p, k: c, ...(neg ? { neg: true } : {}), src });
+    if (/\bcorner|esquina\b/.test(s) || /\b(edge|border|borde)\b/.test(s)) return null; // not modelled: leave for the AI / JSON
+    if (obs.length) {
+      const o = P.objectTypes[obs[0]];
+      const beside = has(s, BESIDE), on = has(s, ON);
+      const t = beside && !on ? 'beside' : on && !beside ? 'on' : beside ? 'beside' : (o.occ ? 'on' : 'beside');
+      out.push({ t, p, obj: o.name, ...(neg ? { neg: true } : {}), src });
+    }
+    if (rms.length) out.push({ t: 'room', p, room: P.rooms[rms[0]].name, ...(neg && !obs.length ? { neg: true } : {}), src });
+    return out.length ? out : null;
+  }
+
+  function parse(text, P) {
+    const L = lookups(P), clues = [], unparsed = [];
+    const parts = String(text).split(/\n|(?<=[.;!?])\s+/).map(x => x.trim()).filter(x => x && /[a-zA-Z]/.test(x));
+    for (const raw of parts) {
+      let r = null;
+      try { r = sentence(raw, P, L); } catch (e) { r = null; }
+      if (r && r.length) clues.push(...r); else unparsed.push(raw);
+    }
+    return { clues, unparsed };
+  }
+  return { parse };
+})();
+if (typeof module !== 'undefined') module.exports = ClueParser;
