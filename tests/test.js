@@ -50,6 +50,18 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
   T({ t: 'edge', p: 'Bruno', of: 'house' }, 'Infeasible');
   T({ t: 'edge', p: 'Bruno' }, 'Infeasible');                                    // Bruno has kitchen squares on all four sides
   T({ t: 'edge', p: 'Bruno', neg: true }, 'Optimal');
+  // counts about nobody in particular: the case has a unique solution, so only the true count is feasible
+  const sol = Core.solveCP(W, 1).sols[0];
+  for (const [o, ot] of P.objectTypes.entries()) for (const rel of ['on', 'beside']) {
+    const probe = Core.prepare({ ...P, clues: [{ t: 'objCount', obj: ot.name, count: 0, ...(rel === 'beside' ? { rel } : {}) }] }).clues[0];
+    const k = sol.filter(c => probe.T.some(d => d.i === c.i && d.j === c.j)).length;
+    T({ t: 'objCount', obj: ot.name, count: k, ...(rel === 'beside' ? { rel } : {}) }, 'Optimal');
+    T({ t: 'objCount', obj: ot.name, count: k + 1, ...(rel === 'beside' ? { rel } : {}) }, 'Infeasible');
+  }
+  const emptyRoom = P.rooms.findIndex((r, i) => W.cells.some(d => d.r === i && W.occ(d)) && !sol.some(c => c.r === i));
+  T({ t: 'noEmpty' }, emptyRoom < 0 ? 'Optimal' : 'Infeasible');
+  for (const [i, r] of P.rooms.entries()) T({ t: 'roomCount', room: r.name, count: 0, neg: true }, sol.some(c => c.r === i) ? 'Optimal' : 'Infeasible');
+  assert(Core.prepare({ ...P, clues: [{ t: 'roomCount', room: ['Kitchen', 'Garden'], count: 0, neg: true }] }).errors.length === 1, 'core: a room count over a list of rooms is reported, not misread');
 })();
 
 // Staff roster model
@@ -78,7 +90,15 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
     ['Diego was alone with Victor.', { t: 'aloneWith', p: 'Diego', q: 'Victor' }],
     ['Nobody was in the kitchen.', { t: 'roomCount', room: 'Kitchen', count: 0 }],
     ['Elena estaba en la última columna.', { t: 'col', p: 'Elena', k: 6 }],
-    ['Anna was right next to Bruno.', { t: 'adjacent', p: 'Anna', q: 'Bruno' }]
+    ['Anna was right next to Bruno.', { t: 'adjacent', p: 'Anna', q: 'Bruno' }],
+    ['East of Anna was Bruno.', { t: 'colLess', p: 'Anna', q: 'Bruno' }],
+    ['Al norte de Anna estaba Bruno.', { t: 'rowLess', p: 'Bruno', q: 'Anna' }],
+    ['Había exactamente una persona en la cama.', { t: 'objCount', obj: 'Bed', count: 1 }],
+    ['Exactly two people were sitting on a chair.', { t: 'objCount', obj: 'Chair', count: 2 }],
+    ['Nadie estaba junto a una planta.', { t: 'objCount', obj: 'Plant', count: 0, rel: 'beside' }],
+    ['No había ninguna habitación vacía.', { t: 'noEmpty' }],
+    ['Every room had at least one person.', { t: 'noEmpty' }],
+    ['The kitchen was not empty.', { t: 'roomCount', room: 'Kitchen', count: 0, neg: true }]
   ];
   const strip = ({ src, ...c }) => c;
   for (const [s, e] of T) { const r = CP.parse(s, P); assert(r.clues.length === 1 && JSON.stringify(strip(r.clues[0])) === JSON.stringify(e), `rules: “${s}”`); }
@@ -88,6 +108,8 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
   assert(JSON.stringify(CP.parse('La víctima estaba en el bedroom.', P).clues.map(strip)) === JSON.stringify([{ t: 'room', p: 'Victor', room: 'Bedroom' }]), 'rules: “the victim” names the victim');
   assert(CP.parse('Anna estaba solo con el asesino.', P).unparsed.length === 1, 'rules: other sentences about the murderer are left unparsed, never guessed');
   assert(JSON.stringify(CP.parse('Anna was in the kitchen. She was on a chair.', P).clues.map(strip)) === JSON.stringify([{ t: 'room', p: 'Anna', room: 'Kitchen' }, { t: 'on', p: 'Anna', obj: 'Chair' }]), 'rules: a sentence with no one named continues the previous one on the line');
+  assert(JSON.stringify(CP.parse('Diego was east of Anna. He was not on a chair.', P).clues.map(strip)) === JSON.stringify([{ t: 'colLess', p: 'Anna', q: 'Diego' }, { t: 'on', p: 'Diego', obj: 'Chair', neg: true }]), 'rules: after a sentence naming two people, the next one continues with the person it started with');
+  assert(CP.parse('East of Anna was Diego. He was not on a chair.', P).unparsed.length === 1, 'rules: …and is left unparsed when the subject is not clear');
   const all = CP.parse(P.clues.map(c => c.src).join('\n'), P);
   assert(all.unparsed.length === 0 && Core.solveCP(Core.prepare({ ...P, clues: all.clues }), 2).sols.length === 1, 'rules: the example case parses into a unique solution');
 }
@@ -98,7 +120,8 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
   const all = [...P.clues, { t: 'adjacent', p: 'Bruno', q: 'Clara', neg: true }, { t: 'sameRoom', p: 'Anna', q: 'Bruno', neg: true }, { t: 'alone', p: 'Elena' },
     { t: 'aloneWith', p: 'Diego', q: 'Victor' }, { t: 'roomCount', room: 'Kitchen', count: 1 }, { t: 'rowLess', p: 'Anna', q: 'Elena' }, { t: 'colDiff', p: 'Clara', q: 'Anna', d: 1 },
     { t: 'company', p: 'Diego', count: 1, suspects: false }, { t: 'on', p: 'Anna', obj: ['Rug', 'Chair'] }, { t: 'row', p: 'Anna', k: 1, only: true }, { t: 'room', p: 'Clara', room: ['Kitchen', 'Bathroom'], neg: true },
-    { t: 'rowWith', p: 'Elena', obj: 'Plant' }, { t: 'colWith', p: 'Clara', obj: ['Table', 'Bed'] }, { t: 'corner', p: 'Clara' }, { t: 'corner', p: 'Anna', of: 'house' }, { t: 'edge', p: 'Bruno' }, { t: 'edge', p: 'Elena', of: 'house', neg: true }];
+    { t: 'rowWith', p: 'Elena', obj: 'Plant' }, { t: 'colWith', p: 'Clara', obj: ['Table', 'Bed'] }, { t: 'corner', p: 'Clara' }, { t: 'corner', p: 'Anna', of: 'house' }, { t: 'edge', p: 'Bruno' }, { t: 'edge', p: 'Elena', of: 'house', neg: true },
+    { t: 'objCount', obj: 'Chair', count: 1 }, { t: 'objCount', obj: ['Plant', 'Table'], count: 2, rel: 'beside' }, { t: 'noEmpty' }, { t: 'roomCount', room: 'Garden', count: 0, neg: true }];
   const m = Latex.build(Core.prepare({ ...P, clues: all }), { describe: Core.describe });
   const clues = m.sections.find(s => s.title === 'Clues').items;
   assert(clues.length === all.length && clues.every(it => it.math), 'latex: every clue type gets a formula');

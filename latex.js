@@ -71,7 +71,14 @@ const Latex = (() => {
         lines.push(`${y(p)}=${y(q)}\\qquad \\forall r\\in\\mathcal{R}`);
         lines.push(`\\sum_{s\\notin\\{${nm(p)},${nm(q)}\\}} y_{s,r}\\le N\\,(1-${y(p)})\\qquad \\forall r\\in\\mathcal{R}`);
       } else if (c.t === 'roomCount') {
-        lines.push(`\\sum_{p\\in\\mathcal{P}} y_{p,${txt(P.rooms[c.R].name)}}=${c.count}`);
+        lines.push(`\\sum_{p\\in\\mathcal{P}} y_{p,${txt(P.rooms[c.R].name)}}${c.neg ? '\\ge 1' : '=' + c.count}`);
+      } else if (c.t === 'objCount') {
+        const objs = `\\{${c.Os.map(o => txt(P.objectTypes[o].name)).join(',')}\\}`;
+        lines.push(`${S}=` + (c.rel === 'beside' ? `\\{c\\in\\mathcal{C}: \\exists c'\\in\\mathcal{N}(c),\\ \\text{obj}(c')\\in${objs}\\}` : `\\{c\\in\\mathcal{C}: \\text{obj}(c)\\in${objs}\\}`));
+        lines.push(`\\sum_{p\\in\\mathcal{P}}\\ \\sum_{c\\in ${S}} x_{p,c}=${c.count}`);
+        sets.push({ K, cells: c.T.filter(W.occ) });
+      } else if (c.t === 'noEmpty') {
+        lines.push(`\\sum_{p\\in\\mathcal{P}} y_{p,r}\\ge 1\\qquad \\forall r\\in\\mathcal{R}`);
       } else if (c.t === 'company') {
         const Q = c.suspects ? `q\\notin\\{${nm(p)},v\\}` : `q\\ne ${nm(p)}`;
         lines.push(`${c.count === 1 ? '' : c.count + '\\,'}${y(p)}\\ \\le \\sum_{${Q}} y_{q,r}\\ \\le\\ ${c.count}+N\\,(1-${y(p)})\\qquad \\forall r\\in\\mathcal{R}`);

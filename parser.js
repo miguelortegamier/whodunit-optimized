@@ -65,7 +65,7 @@ const ClueParser = (() => {
     return { people, rooms, objs };
   }
   // all mentions of a list of entities, in order of appearance
-  function find(s, list, sc = s) {
+  function find(s, list, sc = s, withPos = false) {
     const hits = [], q = k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     for (const e of list) {
       let best = -1;
@@ -81,7 +81,8 @@ const ClueParser = (() => {
       }
       if (best >= 0) hits.push({ k: e.k, at: best });
     }
-    return hits.sort((a, b) => a.at - b.at).map(h => h.k);
+    hits.sort((a, b) => a.at - b.at);
+    return withPos ? hits : hits.map(h => h.k);
   }
   const numberNear = (s, re) => {
     // a number word or digit just before "row(s)/column(s)" (e.g. "two rows", "2 filas")
@@ -112,14 +113,43 @@ const ClueParser = (() => {
 
   function sentence(raw, P, L) {
     const s = norm(raw), out = [];
-    const ppl = find(s, L.people, normCase(raw)), rms = find(s, L.rooms), obs = find(s, L.objs);
+    const hits = find(s, L.people, normCase(raw), true), rms = find(s, L.rooms), obs = find(s, L.objs);
+    const ppl = hits.map(h => h.k);
+    // “East of B was D”: the relation comes first, so the person it describes is the second one named
+    if (ppl.length >= 2 && hits[0].at > 0) {
+      const pre = s.slice(0, hits[0].at + 1);
+      if ([NORTH, SOUTH, WEST, EAST, BESIDE].some(re => re.test(pre))) [ppl[0], ppl[1]] = [ppl[1], ppl[0]];
+    }
     if (MURDERER.test(s)) return null; // “X was alone with the murderer”, etc.: leave it to a person or an AI
     const name = k => P.people[k].name, neg = has(s, NEG);
     const src = raw.trim();
+    // --- nobody named: counts of people
+    const nobody = /\b(nobody|no one|noone|nadie|ninguna persona|ningun sospechoso|ninguno)\b/.test(s), empty = /\b(empty|vacia|vacio|vacias|vacios)\b/.test(s);
+    if (!ppl.length && !rms.length && !obs.length && /\b(rooms?|habitacion(?:es)?|cuartos?|salas?|estancias?)\b/.test(s)) {
+      // “no room was empty”, “ninguna habitación estaba vacía”, “every room had at least one person”
+      if (empty && (neg || /\b(ningun[oa]?|none)\b/.test(s))) return [{ t: 'noEmpty', src }];
+      if (/\b(every|each|all|todas|cada)\b/.test(s) && /\b(someone|somebody|at least one|occupied|alguien|al menos una?|ocupad[oa]s?)\b/.test(s)) return [{ t: 'noEmpty', src }];
+      return null;
+    }
+    const howMany = () => {
+      if (nobody) return 0;
+      if (/\b(only one|just one|a single|exactly one|una sola|un solo|solo una?|solamente una?|exactamente una?)\s+(?:persons?|people|suspects?|personas?|sospechos[oa]s?)\b/.test(s)) return 1;
+      const m = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+(?:people|persons?|suspects?|personas?|sospechos[oa]s?)\b/.exec(s);
+      return m ? (+m[1] || NUM[m[1]]) : null;
+    };
+    if (!ppl.length && obs.length && !rms.length) {
+      // “exactly two people were sitting on a chair”, “nobody was next to the TV”
+      const k = howMany(); if (k == null) return null;
+      if (obs.length > 1 && !/\b(o|u|or|either)\b/.test(s)) return null;
+      const o = P.objectTypes[obs[0]], beside = has(s, BESIDE), on = has(s, ON);
+      const rel = beside && !on ? 'beside' : on ? 'on' : (o.occ ? 'on' : 'beside');
+      return [{ t: 'objCount', obj: obs.length > 1 ? obs.map(h => P.objectTypes[h].name) : o.name, count: k, ...(rel === 'beside' ? { rel } : {}), src }];
+    }
     // --- rooms holding a number of people
-    if (!ppl.length && rms.length === 1) {
+    if (!ppl.length && rms.length === 1 && !obs.length) {
       const room = P.rooms[rms[0]].name;
-      if (/\b(nobody|no one|noone|nadie|empty|vacia|vacio)\b/.test(s)) return [{ t: 'roomCount', room, count: 0, src }];
+      if (nobody) return [{ t: 'roomCount', room, count: 0, src }];
+      if (empty) return [{ t: 'roomCount', room, count: 0, ...(neg ? { neg: true } : {}), src }];
       const m = /\b(\d+|one|two|three|four|five|six|uno|una|dos|tres|cuatro|cinco|seis)\s+(people|persons|person|personas|persona|suspects|sospechosos)\b/.exec(s);
       if (m) return [{ t: 'roomCount', room, count: +m[1] || NUM[m[1]], src }];
       if (/\b(only one|just one|solo una|una sola|un solo)\b/.test(s)) return [{ t: 'roomCount', room, count: 1, src }];
@@ -209,14 +239,16 @@ const ClueParser = (() => {
     for (const line of String(text).split('\n')) {
       let subject = null; // a sentence with no one named continues the previous sentence on the same line
       for (let raw of line.split(/(?<=[.;!?])\s+/).map(x => x.trim()).filter(x => x && /[a-zA-Z]/.test(x))) {
-        const s = norm(raw), ppl = find(s, L.people, normCase(raw));
+        const s = norm(raw), hits = find(s, L.people, normCase(raw), true), ppl = hits.map(h => h.k);
         if (!ppl.length && subject != null) raw = P.people[subject].name + ' ' + raw.replace(/^[*\-•\s]+/, '');
         const who = ppl.length ? ppl : subject != null ? [subject] : [];
         if (restatesRule(s, who, P)) { known.push(raw); if (ppl.length === 1) subject = ppl[0]; continue; }
         let r = null;
         try { r = sentence(raw, P, L); } catch (e) { r = null; }
         if (r && r.length) clues.push(...r); else unparsed.push(raw);
-        if (ppl.length === 1) subject = ppl[0];
+        // the next sentence continues with this one's subject: the only person named, or the one it starts with (“D was east of B.”)
+        if (ppl.length === 1 || (ppl.length > 1 && hits[0].at === 0)) subject = ppl[0];
+        else if (ppl.length) subject = null;
       }
     }
     return { clues, unparsed, known };

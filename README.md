@@ -87,7 +87,7 @@ Variables `x[p,i,j] ∈ {0,1}` = 1 if person *p* stands on square (*i*, *j*), cr
 }
 ```
 
-Clue types (`t`): `room`, `row`, `col`, `on`, `beside` (person `p`), `sameRoom`, `adjacent`, `rowLess`, `colLess` (`p`, `q`; accept `"neg": true`), `rowDiff`, `colDiff` (`p`, `q`, `d` = row(p) − row(q)), `alone` (`p`), `aloneWith` (`p`, `q`), `roomCount` (`room`, `count`), `company` (`p`, `count`, `suspects`: p's room holds exactly `count` other people; with `suspects: true` none of them is the victim). `room` and `obj` accept a list for “X or Y” (with `neg`: neither); `room`, `row`, `col`, `on` and `beside` accept `"only": true` (nobody else there). `rowWith` / `colWith` (`p`, `obj`): in the same row / column as that object. `corner` / `edge` (`p`): a corner of, or a square against a wall of, the person's room; with `"of": "house"`, of the whole board.
+Clue types (`t`): `room`, `row`, `col`, `on`, `beside` (person `p`), `sameRoom`, `adjacent`, `rowLess`, `colLess` (`p`, `q`; accept `"neg": true`), `rowDiff`, `colDiff` (`p`, `q`, `d` = row(p) − row(q)), `alone` (`p`), `aloneWith` (`p`, `q`), `roomCount` (`room`, `count`), `company` (`p`, `count`, `suspects`: p's room holds exactly `count` other people; with `suspects: true` none of them is the victim). `room` and `obj` accept a list for “X or Y” (with `neg`: neither); `room`, `row`, `col`, `on` and `beside` accept `"only": true` (nobody else there). `rowWith` / `colWith` (`p`, `obj`): in the same row / column as that object. `corner` / `edge` (`p`): a corner of, or a square against a wall of, the person's room; with `"of": "house"`, of the whole board. Clues about nobody in particular: `objCount` (`obj`, `count`, optional `"rel": "beside"`): exactly `count` people on (or next to) that object; `noEmpty`: no room was empty; `roomCount` with `"neg": true` and `count: 0`: that room was not empty.
 
 ## How a clue becomes a constraint
 
@@ -104,10 +104,10 @@ Every clue goes through three steps. Example: *“H was the only person sitting 
 
 - **Split.** The text is split into lines and sentences. A sentence that names no one continues the previous one on the same line.
 - **Normalise.** Lower case, no accents or punctuation. One- or two-letter names and names that are also common words (A, E, “La”) are matched with their exact capitals.
-- **Recognise.** It looks for the case's people (“the victim” counts as the victim), rooms, and objects (by name and by synonyms of their icon). The first person named is the subject.
+- **Recognise.** It looks for the case's people (“the victim” counts as the victim), rooms, and objects (by name and by synonyms of their icon). The first person named is the subject, unless the sentence opens with the relation (“East of B was D”: D is the subject). A sentence that names nobody continues the previous one's subject (the only person named there, or the one it started with).
 - **Classify**, from the most specific pattern to the most general:
   - a mention of the murderer: the house rule, or left unparsed;
-  - nobody named, plus a room: `roomCount`;
+  - nobody named, plus a room: `roomCount`; plus an object and a number (“exactly two people sat on a chair”): `objCount`; “no room was empty”: `noEmpty`;
   - two people: `aloneWith`, `sameRoom`, `adjacent`, `rowDiff` / `colDiff` (with a distance), `rowLess` / `colLess` (without one);
   - one person: `company` (“with another suspect”), `alone`, `row` / `col`, `beside` / `on` an object, `room`.
 - **Modifiers.** A negation adds `neg`. “X or Y” (or “neither X nor Y”) turns the room or object into a list. “The only one” adds `only`.

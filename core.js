@@ -25,6 +25,9 @@ const Core = (() => {
       // room / obj may be a list: “in the kitchen or the garden” → any of them
       if ('room' in c) { o.Rs = [].concat(c.room).map(rIdx); o.R = o.Rs[0]; }
       if ('obj' in c) { o.Os = [].concat(c.obj).map(oIdx); o.O = o.Os[0]; }
+      if (c.t === 'roomCount' && o.Rs.length > 1) err('Clue {i}: a room count names one room (for “no room was empty” use noEmpty)', { i: k + 1 });
+      if (c.t === 'roomCount' && c.neg && c.count !== 0) err('Clue {i}: “neg” on a room count only works with count 0 (“the room was not empty”)', { i: k + 1 });
+      if (c.t === 'objCount' && !(c.count >= 0 && Number.isInteger(c.count))) err('Clue {i}: the count must be a whole number', { i: k + 1 });
       if ((c.t === 'row' || c.t === 'col') && !(c.k >= 1 && c.k <= n)) err(c.t === 'row' ? 'Clue {i}: row {k} out of range' : 'Clue {i}: column {k} out of range', { i: k + 1, k: c.k });
       return o;
     });
@@ -42,6 +45,8 @@ const Core = (() => {
       if (c.t === 'colWith') c.S = cells.filter(d => cells.some(e => e.j === d.j && c.Os.includes(e.o)));
       // corners and walls: of the person's room by default, of the whole board with of: 'house'
       if (c.t === 'corner') c.S = cells.filter(d => c.of === 'house' ? (d.i === 0 || d.i === n - 1) && (d.j === 0 || d.j === n - 1) : (wall(d, -1, 0) || wall(d, 1, 0)) && (wall(d, 0, -1) || wall(d, 0, 1)));
+      // how many people stood on (or next to) an object: the squares are kept in T, as nobody in particular is meant
+      if (c.t === 'objCount') c.T = cells.filter(d => c.rel === 'beside' ? nb(d).some(e => c.Os.includes(e.o)) : c.Os.includes(d.o));
       if (c.t === 'edge') c.S = cells.filter(d => c.of === 'house' ? d.i === 0 || d.i === n - 1 || d.j === 0 || d.j === n - 1 : wall(d, -1, 0) || wall(d, 1, 0) || wall(d, 0, -1) || wall(d, 0, 1));
     }
     return { P, n, N, V: P.victim, cells, at, occ, nb, clues, errors, errs, R: P.rooms.length };
@@ -114,7 +119,13 @@ const Core = (() => {
           else add(`${tag}_${d.i + 1}_${d.j + 1}`, lin([[1, X(c.P, d)], ...near.map(y => [-1, y])]), '<= 0');
         }
       } else if (c.t === 'roomCount') {
-        add(tag, sum([...Array(N).keys()].flatMap(p => inRoom(p, c.R))), `= ${c.count}`);
+        add(tag, sum([...Array(N).keys()].flatMap(p => inRoom(p, c.R))), c.neg ? '>= 1' : `= ${c.count}`);
+      } else if (c.t === 'objCount') {
+        const vs = [...Array(N).keys()].flatMap(p => c.T.filter(occ).map(d => X(p, d)));
+        if (vs.length) add(tag, sum(vs), `= ${c.count}`); else if (c.count) add(tag, '0 ' + X(0, free[0]), '= 1');
+      } else if (c.t === 'noEmpty') {
+        // every room with somewhere to stand holds at least one person
+        for (let r = 0; r < R; r++) { const vs = [...Array(N).keys()].flatMap(p => inRoom(p, r)); if (vs.length) add(`${tag}_${r}`, sum(vs), '>= 1'); }
       } else if (c.t === 'company') {
         // p's room holds exactly `count` other people; with suspects: true they are suspects, so the victim is elsewhere
         const k = c.count;
@@ -159,13 +170,15 @@ const Core = (() => {
       case 'rowLess': ok = a.i < b.i; break;
       case 'colLess': ok = a.j < b.j; break;
       case 'adjacent': ok = W.nb(a).includes(b); break;
-      case 'roomCount': return pos.filter(x => x && x.r === c.R).length === (c.count);
+      case 'roomCount': return c.neg ? roomPeople(c.R) > 0 : roomPeople(c.R) === c.count;
+      case 'objCount': return pos.filter(x => x && c.T.includes(x)).length === c.count;
+      case 'noEmpty': return [...Array(W.R).keys()].every(r => !W.cells.some(d => d.r === r && W.occ(d)) || roomPeople(r) > 0);
       case 'company': return pos.filter((x, q) => q !== c.P && x && x.r === a.r).length === c.count && !(c.suspects && c.P !== W.V && pos[W.V] && pos[W.V].r === a.r);
       default: return true;
     }
     return c.neg ? !ok : ok;
   }
-  const needs = c => c.t === 'roomCount' || c.t === 'company' || c.only || c.t === 'alone' || c.t === 'aloneWith' ? 'all' : ('Q' in c ? [c.P, c.Q] : [c.P]);
+  const needs = c => c.t === 'roomCount' || c.t === 'objCount' || c.t === 'noEmpty' || c.t === 'company' || c.only || c.t === 'alone' || c.t === 'aloneWith' ? 'all' : ('Q' in c ? [c.P, c.Q] : [c.P]);
   function victimOk(W, pos) {
     const v = pos[W.V]; return pos.filter(x => x.r === v.r).length === 2;
   }
@@ -221,7 +234,9 @@ const Core = (() => {
       case 'rowLess': return `${c.p} was ${c.neg ? 'south' : 'north'} of ${c.q}`;
       case 'colLess': return `${c.p} was ${c.neg ? 'east' : 'west'} of ${c.q}`;
       case 'adjacent': return `${c.p} was ${no}next to ${c.q}`;
-      case 'roomCount': return `There ${c.count === 1 ? 'was' : 'were'} ${n(c.count, 'person').replace('persons', 'people')} in the ${lc(c.room)}`;
+      case 'roomCount': return c.neg ? `The ${lc(c.room)} was not empty` : `There ${c.count === 1 ? 'was' : 'were'} ${n(c.count, 'person').replace('persons', 'people')} in the ${lc(c.room)}`;
+      case 'objCount': return `${c.count === 0 ? 'Nobody was' : `Exactly ${n(c.count, 'person').replace('persons', 'people')} ${c.count === 1 ? 'was' : 'were'}`} ${c.rel === 'beside' ? 'beside' : 'on'} a ${[].concat(c.obj).map(lc).join(' or a ')}`;
+      case 'noEmpty': return 'No room was empty';
       case 'company': return `${c.p} was in the room with exactly ${c.count === 1 ? 'one other' : c.count + ' other'} ${c.suspects ? (c.count === 1 ? 'suspect' : 'suspects') : (c.count === 1 ? 'person' : 'people')}${c.suspects ? ' (not the victim)' : ''}`;
       default: return JSON.stringify(c);
     }
@@ -249,14 +264,16 @@ const Core = (() => {
       case 'rowLess': return `${c.p} estaba al ${c.neg ? 'sur' : 'norte'} de ${c.q}`;
       case 'colLess': return `${c.p} estaba al ${c.neg ? 'este' : 'oeste'} de ${c.q}`;
       case 'adjacent': return `${c.p} ${no}estaba al lado de ${c.q}`;
-      case 'roomCount': return `En la habitación ${c.room} había ${n(c.count, 'persona', 'personas')}`;
+      case 'roomCount': return c.neg ? `La habitación ${c.room} no estaba vacía` : `En la habitación ${c.room} había ${n(c.count, 'persona', 'personas')}`;
+      case 'objCount': return `${c.count === 0 ? 'Nadie estaba' : `Exactamente ${n(c.count, 'persona estaba', 'personas estaban')}`} ${c.rel === 'beside' ? 'junto a' : 'sobre'} una casilla con ${orEs(c.obj, lc)}`;
+      case 'noEmpty': return 'Ninguna habitación estaba vacía';
       case 'company': return `${c.p} estaba en su habitación con exactamente ${c.count === 1 ? (c.suspects ? 'otro sospechoso' : 'otra persona') : c.count + (c.suspects ? ' sospechosos más' : ' personas más')}${c.suspects ? ' (no la víctima)' : ''}`;
       default: return JSON.stringify(c);
     }
   }
   // comprobación de una pista con posiciones parciales: true / false / null (aún no se puede saber)
   function status(W, c, pos) {
-    const need = c.t === 'roomCount' || c.t === 'company' || c.only || c.t === 'alone' || c.t === 'aloneWith' ? [...Array(W.N).keys()] : ('Q' in c ? [c.P, c.Q] : [c.P]);
+    const need = c.t === 'roomCount' || c.t === 'objCount' || c.t === 'noEmpty' || c.t === 'company' || c.only || c.t === 'alone' || c.t === 'aloneWith' ? [...Array(W.N).keys()] : ('Q' in c ? [c.P, c.Q] : [c.P]);
     if (need.some(p => !pos[p])) return null;
     return check(W, c, pos);
   }
