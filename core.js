@@ -4,12 +4,14 @@ const Core = (() => {
 
   // Resuelve nombres -> índices y devuelve estructura de trabajo
   function prepare(P) {
-    const n = P.n, N = P.people.length, errors = [];
-    if (N !== n) errors.push(`There are ${N} people but the grid is ${n}×${n}: they must match (one per row and column).`);
-    if (P.victim == null || P.victim < 0 || P.victim >= N) errors.push('Mark who the victim is.');
-    const pIdx = name => { const i = P.people.findIndex(p => norm(p.name) === norm(name)); if (i < 0) errors.push(`Unknown person: “${name}”`); return i; };
-    const rIdx = name => { const i = P.rooms.findIndex(r => norm(r.name) === norm(name)); if (i < 0) errors.push(`Unknown room: “${name}”`); return i; };
-    const oIdx = name => { const i = P.objectTypes.findIndex(o => norm(o.name) === norm(name)); if (i < 0) errors.push(`Unknown object: “${name}”`); return i; };
+    const n = P.n, N = P.people.length, errors = [], errs = [];
+    // errors: English text (tests, Node); errs: {m, v} so the page can translate them with t(m, v)
+    const err = (m, v = {}) => { errs.push({ m, v }); errors.push(m.replace(/\{(\w+)\}/g, (x, k) => v[k] ?? x)); };
+    if (N !== n) err('There are {N} people but the grid is {n}×{n}: they must match (one per row and column).', { N, n });
+    if (P.victim == null || P.victim < 0 || P.victim >= N) err('Mark who the victim is.');
+    const pIdx = name => { const i = P.people.findIndex(p => norm(p.name) === norm(name)); if (i < 0) err('Unknown person: “{name}”', { name }); return i; };
+    const rIdx = name => { const i = P.rooms.findIndex(r => norm(r.name) === norm(name)); if (i < 0) err('Unknown room: “{name}”', { name }); return i; };
+    const oIdx = name => { const i = P.objectTypes.findIndex(o => norm(o.name) === norm(name)); if (i < 0) err('Unknown object: “{name}”', { name }); return i; };
     const cells = [];
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) cells.push({ i, j, r: P.cellRoom[i][j], o: P.cellObj[i][j] });
     const at = (i, j) => cells[i * n + j];
@@ -22,7 +24,7 @@ const Core = (() => {
       if ('q' in c) o.Q = pIdx(c.q);
       if ('room' in c) o.R = rIdx(c.room);
       if ('obj' in c) o.O = oIdx(c.obj);
-      if ((c.t === 'row' || c.t === 'col') && !(c.k >= 1 && c.k <= n)) errors.push(`Clue ${k + 1}: ${c.t === 'row' ? 'row' : 'column'} ${c.k} out of range`);
+      if ((c.t === 'row' || c.t === 'col') && !(c.k >= 1 && c.k <= n)) err(c.t === 'row' ? 'Clue {i}: row {k} out of range' : 'Clue {i}: column {k} out of range', { i: k + 1, k: c.k });
       return o;
     });
     // conjunto de celdas para pistas unarias
@@ -33,7 +35,7 @@ const Core = (() => {
       if (c.t === 'on') c.S = cells.filter(d => d.o === c.O);
       if (c.t === 'beside') c.S = cells.filter(d => nb(d).some(e => e.o === c.O));
     }
-    return { P, n, N, V: P.victim, cells, at, occ, nb, clues, errors, R: P.rooms.length };
+    return { P, n, N, V: P.victim, cells, at, occ, nb, clues, errors, errs, R: P.rooms.length };
   }
 
   // ---------- Modelo PLE ----------
@@ -169,7 +171,8 @@ const Core = (() => {
   }
 
   // ---------- Texto legible de una pista ----------
-  function describe(c) {
+  function describe(c, lang = 'en') {
+    if (lang === 'es') return describeEs(c);
     const no = c.neg ? 'not ' : '', lc = x => String(x ?? '').toLowerCase();
     const n = (k, w) => `${k} ${w}${Math.abs(k) === 1 ? '' : 's'}`;
     switch (c.t) {
@@ -187,6 +190,27 @@ const Core = (() => {
       case 'colLess': return `${c.p} was ${c.neg ? 'east' : 'west'} of ${c.q}`;
       case 'adjacent': return `${c.p} was ${no}next to ${c.q}`;
       case 'roomCount': return `There ${c.count === 1 ? 'was' : 'were'} ${n(c.count, 'person').replace('persons', 'people')} in the ${lc(c.room)}`;
+      default: return JSON.stringify(c);
+    }
+  }
+  function describeEs(c) {
+    const no = c.neg ? 'no ' : '', lc = x => String(x ?? '').toLowerCase();
+    const n = (k, w, ws) => `${k} ${Math.abs(k) === 1 ? w : ws}`;
+    switch (c.t) {
+      case 'room': return `${c.p} ${no}estaba en la habitación ${c.room}`;
+      case 'row': return `${c.p} ${no}estaba en la fila ${c.k}`;
+      case 'col': return `${c.p} ${no}estaba en la columna ${c.k}`;
+      case 'on': return `${c.p} ${no}estaba sobre una casilla con ${lc(c.obj)}`;
+      case 'beside': return `${c.p} ${no}estaba junto a una casilla con ${lc(c.obj)}`;
+      case 'sameRoom': return `${c.p} ${c.neg ? 'no estaba en la misma habitación que' : 'estaba en la misma habitación que'} ${c.q}`;
+      case 'alone': return `${c.p} estaba solo/a en su habitación`;
+      case 'aloneWith': return `${c.p} estaba a solas con ${c.q}`;
+      case 'rowDiff': return c.d === 0 ? `${c.p} estaba en la misma fila que ${c.q}` : `${c.p} estaba ${n(Math.abs(c.d), 'fila', 'filas')} al ${c.d < 0 ? 'norte' : 'sur'} de ${c.q}`;
+      case 'colDiff': return c.d === 0 ? `${c.p} estaba en la misma columna que ${c.q}` : `${c.p} estaba ${n(Math.abs(c.d), 'columna', 'columnas')} al ${c.d < 0 ? 'oeste' : 'este'} de ${c.q}`;
+      case 'rowLess': return `${c.p} estaba al ${c.neg ? 'sur' : 'norte'} de ${c.q}`;
+      case 'colLess': return `${c.p} estaba al ${c.neg ? 'este' : 'oeste'} de ${c.q}`;
+      case 'adjacent': return `${c.p} ${no}estaba al lado de ${c.q}`;
+      case 'roomCount': return `En la habitación ${c.room} había ${n(c.count, 'persona', 'personas')}`;
       default: return JSON.stringify(c);
     }
   }

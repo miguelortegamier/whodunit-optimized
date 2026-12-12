@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Under the hood · Whodunit, Optimized</title>
+<title data-t>Under the hood · Whodunit, Optimized</title>
 <meta name="claude:search" content="A lab for murder-mystery grid puzzles: draw rooms and furniture, write the clues in plain language, turn them into constraints, and solve the puzzle as a binary integer program with HiGHS or by constraint search, checking whether the solution is unique.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -37,11 +37,11 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 .steps button[aria-selected=true]{background:var(--tape);border-color:var(--tape);color:#151515}
 </style>
 <header class="top"><div class="in">
-  <div><p style="margin:0 0 6px"><a href="index.html" style="color:inherit">← Back to the story</a></p><h1>Under the hood</h1><p>Draw any case, write its clues, and see the integer program that solves it.</p></div>
+  <div><p style="margin:0 0 6px"><a href="index.html" style="color:inherit" data-t>← Back to the story</a> · <button data-lang-toggle translate="no" style="min-height:32px;padding:0 10px;background:transparent;color:inherit;border-color:#777">ES</button></p><h1 data-t>Under the hood</h1><p data-t>Draw any case, write its clues, and see the integer program that solves it.</p></div>
   <nav class="steps" role="tablist">
-    <button role="tab" data-tab="board" aria-selected="true">1 · Board</button>
-    <button role="tab" data-tab="clues" aria-selected="false">2 · Clues</button>
-    <button role="tab" data-tab="solve" aria-selected="false">3 · Solve</button>
+    <button role="tab" data-tab="board" aria-selected="true" data-t>1 · Board</button>
+    <button role="tab" data-tab="clues" aria-selected="false" data-t>2 · Clues</button>
+    <button role="tab" data-tab="solve" aria-selected="false" data-t>3 · Solve</button>
   </nav>
 </div></header>
 
@@ -65,7 +65,7 @@ main{max-width:1240px;margin:auto;padding:34px 20px 60px;display:grid;grid-templ
 .legend i{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.2)}
 </style>
 <main>
-<section class="stage" aria-label="Board">
+<section class="stage" aria-label="Board" data-ta="aria-label">
   <div id="board" class="board"></div>
   <div id="legend" class="legend"></div>
   <div id="verdict" class="verdict" hidden></div>
@@ -108,111 +108,113 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
 
   <!-- TABLERO -->
   <div data-pane="board">
-    <h2>Crime scene</h2>
-    <p class="lead">Pick a brush and paint on the grid: rooms first, then furniture. Hatched squares cannot be occupied.</p>
+    <h2 data-t>Crime scene</h2>
+    <p class="lead" data-t>Pick a brush and paint on the grid: rooms first, then furniture. Hatched squares cannot be occupied.</p>
     <div class="group">
       <div class="row">
-        <label for="size">Size</label>
+        <label for="size" data-t>Size</label>
         <select id="size"></select>
-        <div class="seg" role="group" aria-label="Brush">
-          <button id="mRoom" aria-pressed="true">Rooms</button>
-          <button id="mObj" aria-pressed="false">Objects</button>
+        <div class="seg" role="group" aria-label="Brush" data-ta="aria-label">
+          <button id="mRoom" aria-pressed="true" data-t>Rooms</button>
+          <button id="mObj" aria-pressed="false" data-t>Objects</button>
         </div>
       </div>
     </div>
     <div class="group" id="gRooms">
-      <h3>Rooms <button id="addRoom">+ Add</button></h3>
+      <h3><span data-t>Rooms</span> <button id="addRoom" data-t>+ Add</button></h3>
       <div id="rooms" class="list"></div>
     </div>
     <div class="group" id="gObjs">
-      <h3>Objects <button id="addObj">+ Add</button></h3>
-      <p class="mini" style="margin:0 0 8px">With the object brush, tap a square to place the chosen object; tap again to remove it.</p>
+      <h3><span data-t>Objects</span> <button id="addObj" data-t>+ Add</button></h3>
+      <p class="mini" style="margin:0 0 8px" data-t>With the object brush, tap a square to place the chosen object; tap again to remove it.</p>
       <div id="objs" class="list"></div>
     </div>
     <div class="group">
-      <h3>People <button id="fitPeople">Match grid size</button></h3>
-      <p class="mini" style="margin:0 0 8px">As many as rows. Mark the victim.</p>
+      <h3><span data-t>People</span> <button id="fitPeople" data-t>Match grid size</button></h3>
+      <p class="mini" style="margin:0 0 8px" data-t>As many as rows. Mark the victim.</p>
       <div id="people" class="list"></div>
       <p id="peopleWarn" class="warn" hidden></p>
     </div>
     <div class="group">
-      <h3>File</h3>
+      <h3 data-t>File</h3>
       <div class="row">
-        <button id="loadSample">Load example</button>
-        <button id="blank">Empty board</button>
-        <button id="copyJson">Copy JSON</button>
-        <label class="mini" for="file">Upload a case (.json)</label>
+        <button id="loadSample" data-t>Load example</button>
+        <button id="blank" data-t>Empty board</button>
+        <button id="copyJson" data-t>Copy JSON</button>
+        <label class="mini" for="file" data-t>Upload a case (.json)</label>
         <input id="file" type="file" accept=".json,application/json">
       </div>
-      <details style="margin-top:10px"><summary>Edit the JSON by hand</summary>
+      <details style="margin-top:10px"><summary data-t>Edit the JSON by hand</summary>
         <textarea id="json" spellcheck="false" style="font:13px/1.45 ui-monospace,monospace;min-height:200px"></textarea>
-        <div class="row" style="margin-top:8px"><button id="applyJson">Apply JSON</button><span id="jsonMsg" class="mini"></span></div>
+        <div class="row" style="margin-top:8px"><button id="applyJson" data-t>Apply JSON</button><span id="jsonMsg" class="mini"></span></div>
       </details>
     </div>
   </div>
 
   <!-- PISTAS -->
   <div data-pane="clues" hidden>
-    <h2>Clues</h2>
-    <p class="lead">Write them as they appear in the puzzle, one per line, in any language. Built-in rules, or an AI model if you prefer, translate them into constraints you can review before solving.</p>
-    <textarea id="clueText" placeholder="Anna was standing on a rug.&#10;Bruno was exactly one row north of Clara."></textarea>
+    <h2 data-t>Clues</h2>
+    <p class="lead" data-t>Write them as they appear in the puzzle, one per line, in any language. Built-in rules, or an AI model if you prefer, translate them into constraints you can review before solving.</p>
+    <textarea id="clueText" data-ta="placeholder" placeholder="Anna was standing on a rug.&#10;Bruno was exactly one row north of Clara."></textarea>
     <div class="interp" style="margin:12px 0 4px">
       <div class="row">
-        <label for="prov">Interpreter</label>
+        <label for="prov" data-t>Interpreter</label>
         <select id="prov">
-          <option value="rules">Rules (no AI, no key)</option>
-          <option value="claude" id="optClaude" hidden>Claude (inside claude.ai)</option>
-          <option value="pollinations">Pollinations (AI, no key needed)</option>
-          <option value="groq">Groq (AI, free key)</option>
-          <option value="anthropic">Anthropic (AI, paid key)</option>
+          <option value="rules" data-t>Rules (no AI, no key)</option>
+          <option value="claude" id="optClaude" hidden data-t>Claude (inside claude.ai)</option>
+          <option value="pollinations" data-t>Pollinations (AI, no key needed)</option>
+          <option value="groq" data-t>Groq (AI, free key)</option>
+          <option value="anthropic" data-t>Anthropic (AI, paid key)</option>
         </select>
-        <label class="chk" id="hybridL"><input type="checkbox" id="hybrid" checked> Rules first, AI only for what they miss</label>
+        <label class="chk" id="hybridL"><input type="checkbox" id="hybrid" checked> <span data-t>Rules first, AI only for what they miss</span></label>
       </div>
       <div id="aiBox" class="row" style="margin-top:8px">
-        <input id="model" aria-label="Model" style="flex:1 1 160px">
-        <input id="apiKey" type="password" autocomplete="off" aria-label="API key" style="flex:2 1 220px">
-        <button id="forgetKey">Forget key</button>
+        <input id="model" aria-label="Model" data-ta="aria-label" style="flex:1 1 160px">
+        <input id="apiKey" type="password" autocomplete="off" aria-label="API key" data-ta="aria-label" style="flex:2 1 220px">
+        <button id="forgetKey" data-t>Forget key</button>
       </div>
       <p class="mini" id="provHelp"></p>
     </div>
     <div class="row" style="margin-top:10px">
-      <button id="interpret" class="pri">Interpret clues</button>
+      <button id="interpret" class="pri" data-t>Interpret clues</button>
       <span id="intMsg" class="mini"></span>
     </div>
     <div class="group" style="margin-top:18px">
-      <h3>Constraints <span class="mini" id="clueCount"></span></h3>
+      <h3><span data-t>Constraints</span> <span class="mini" id="clueCount"></span></h3>
       <div id="clueList"></div>
-      <p class="mini">Rows are numbered from the top (north) down; columns from the left (west). “Beside” means an orthogonally adjacent square in the same room.</p>
-      <details><summary>Edit constraints as JSON</summary>
+      <p class="mini" data-t>Rows are numbered from the top (north) down; columns from the left (west). “Beside” means an orthogonally adjacent square in the same room.</p>
+      <details><summary data-t>Edit constraints as JSON</summary>
         <textarea id="clueJson" spellcheck="false" style="font:13px/1.45 ui-monospace,monospace;min-height:200px"></textarea>
-        <div class="row" style="margin-top:8px"><button id="applyClues">Apply</button><span id="clueJsonMsg" class="mini"></span></div>
-        <p class="mini">Types: room, row, col, on, beside (person p), sameRoom, adjacent, rowLess, colLess (p and q; accept "neg": true), rowDiff/colDiff (p, q, d = row(p) − row(q)), alone (p), aloneWith (p, q), roomCount (room, count).</p>
+        <div class="row" style="margin-top:8px"><button id="applyClues" data-t>Apply</button><span id="clueJsonMsg" class="mini"></span></div>
+        <p class="mini" data-t>Types: room, row, col, on, beside (person p), sameRoom, adjacent, rowLess, colLess (p and q; accept "neg": true), rowDiff/colDiff (p, q, d = row(p) − row(q)), alone (p), aloneWith (p, q), roomCount (room, count).</p>
       </details>
     </div>
   </div>
 
   <!-- RESOLVER -->
   <div data-pane="solve" hidden>
-    <h2>Solve</h2>
-    <p class="lead">Binary variables x<sub>p,i,j</sub> = 1 if person p stands on square (i, j). Rules: one square per person, one person per row and per column, blocked squares empty, and exactly one other person in the victim’s room.</p>
+    <h2 data-t>Solve</h2>
+    <p class="lead" data-t="html">Binary variables x<sub>p,i,j</sub> = 1 if person p stands on square (i, j). Rules: one square per person, one person per row and per column, blocked squares empty, and exactly one other person in the victim’s room.</p>
     <div class="row">
-      <div class="seg" role="group" aria-label="Engine">
-        <button id="eLP" aria-pressed="true">Integer program · HiGHS</button>
-        <button id="eCP" aria-pressed="false">Constraint search</button>
+      <div class="seg" role="group" aria-label="Engine" data-ta="aria-label">
+        <button id="eLP" aria-pressed="true" data-t>Integer program · HiGHS</button>
+        <button id="eCP" aria-pressed="false" data-t>Constraint search</button>
       </div>
-      <label class="chk"><input type="checkbox" id="uniq" checked> Check uniqueness</label>
+      <label class="chk"><input type="checkbox" id="uniq" checked> <span data-t>Check uniqueness</span></label>
     </div>
-    <div class="row" style="margin-top:12px"><button id="go" class="pri">Solve</button><span id="engineMsg" class="mini"></span></div>
+    <div class="row" style="margin-top:12px"><button id="go" class="pri" data-t>Solve</button><span id="engineMsg" class="mini"></span></div>
     <div id="result"></div>
-    <details id="lpBox" hidden style="margin-top:14px"><summary>Show the integer program (LP format)</summary>
-      <div class="row" style="margin:6px 0"><button id="copyLP">Copy model</button><span class="mini" id="lpInfo"></span></div>
-      <pre id="lp"></pre>
+    <details id="lpBox" hidden style="margin-top:14px"><summary data-t>Show the integer program (LP format)</summary>
+      <div class="row" style="margin:6px 0"><button id="copyLP" data-t>Copy model</button><span class="mini" id="lpInfo"></span></div>
+      <pre id="lp" translate="no"></pre>
     </details>
   </div>
 </section>
 </main>
-<footer style="max-width:1240px;margin:auto;padding:0 20px 40px;color:var(--mute);font-size:14px"><p>Inspired by <a href="https://murdoku.com/" target="_blank" rel="noopener">Murdoku</a> by Manuel Garand. Murdoku™ is a trademark of Digivoid Studios Inc. This is an independent, non-commercial educational demo, not affiliated with or endorsed by them. Provided as is.</p></footer>
+<footer style="max-width:1240px;margin:auto;padding:0 20px 40px;color:var(--mute);font-size:14px"><p data-t="html">Inspired by <a href="https://murdoku.com/" target="_blank" rel="noopener">Murdoku</a> by Manuel Garand. Murdoku™ is a trademark of Digivoid Studios Inc. This is an independent, non-commercial educational demo, not affiliated with or endorsed by them. Provided as is.</p></footer>
 
+<script src="i18n.es.js"></script>
+<script src="i18n.js"></script>
 <script src="core.js"></script>
 <script src="parser.js"></script>
 <script>
@@ -239,7 +241,10 @@ const clone = o => JSON.parse(JSON.stringify(o));
 
 let P, mode = 'room', selRoom = 0, selObj = 0, engine = 'lp', result = null, shown = 0;
 try { P = JSON.parse(localStorage.getItem('whodunit-lab-v1')) } catch (e) {}
-if (!P || !P.n) P = clone(SAMPLE);
+// the example case in the current language (rooms, objects and clue sentences)
+const sample = () => { const o = clone(SAMPLE); o.rooms.forEach(r => r.name = t(r.name)); o.objectTypes.forEach(x => x.name = t(x.name));
+  o.clues.forEach(c => { if (c.room) c.room = t(c.room); if (c.obj) c.obj = t(c.obj); c.src = t(c.src); }); o.clueText = o.clues.map(c => c.src).join('\n'); return o; };
+if (!P || !P.n) P = sample();
 const save = () => { try { localStorage.setItem('whodunit-lab-v1', JSON.stringify(P)) } catch (e) {} };
 const dirty = () => { result = null; save(); renderAll(); };
 
@@ -276,14 +281,14 @@ function renderBoard() {
     const p = who[i + ',' + j];
     let tok = '';
     if (p != null) tok = `<span class="tok ${p === P.victim ? 'vic' : p === mur ? 'mur' : ''}" title="${esc(P.people[p].name)}">${esc(initials(P.people[p].name))}</span>`;
-    h += `<div class="cell${ot && !ot.occ ? ' block' : ''}" data-i="${i}" data-j="${j}" style="${st}" title="Row ${i + 1}, column ${j + 1}${ot ? ' · ' + esc(ot.name) : ''}">${ot ? svg(ot.icon) : ''}${tok}</div>`;
+    h += `<div class="cell${ot && !ot.occ ? ' block' : ''}" data-i="${i}" data-j="${j}" style="${st}" title="${t('Row {i}, column {j}', { i: i + 1, j: j + 1 })}${ot ? ' · ' + esc(ot.name) : ''}">${ot ? svg(ot.icon) : ''}${tok}</div>`;
   }
   b.innerHTML = h;
   b.style.setProperty('--tf', Math.max(8, Math.min(17, (b.clientWidth || 560) / n * 0.36)).toFixed(1) + 'px');
   $('legend').innerHTML = P.rooms.map(r => `<span><i style="background:${esc(r.color)}"></i>${esc(r.name)}</span>`).join('') +
     (sol ? P.people.map((q, k) => `<span><b>${esc(initials(q.name))}</b> ${esc(q.name)}</span>`).join('') : '');
   const v = $('verdict');
-  if (sol) { v.hidden = false; v.innerHTML = `<b>${esc(P.people[mur]?.name)}</b> was alone with ${esc(P.people[P.victim].name)}: the murderer.`; }
+  if (sol) { v.hidden = false; v.innerHTML = t('<b>{who}</b> was alone with {victim}: the murderer.', { who: esc(P.people[mur]?.name), victim: esc(P.people[P.victim].name) }); }
   else v.hidden = true;
 }
 function murderer(sol) { const v = sol[P.victim]; return sol.findIndex((c, p) => p !== P.victim && c.r === v.r); }
@@ -314,24 +319,24 @@ $('mRoom').onclick = () => setMode('room'); $('mObj').onclick = () => setMode('o
 function renderSide() {
   $('size').value = P.n;
   $('rooms').innerHTML = P.rooms.map((r, k) => `<div class="item ${mode === 'room' && k === selRoom ? 'sel' : ''}">
-    <button class="sw" data-selroom="${k}" style="background:${esc(r.color)}" aria-label="Paint ${esc(r.name)}"></button>
-    <input value="${esc(r.name)}" data-rname="${k}" aria-label="Room name">
-    <input type="color" value="${esc(r.color)}" data-rcol="${k}" aria-label="Colour" style="width:44px;padding:2px">
-    <button class="x" data-delroom="${k}" aria-label="Delete" ${P.rooms.length < 2 ? 'disabled' : ''}>×</button></div>`).join('');
+    <button class="sw" data-selroom="${k}" style="background:${esc(r.color)}" aria-label="${t('Paint {x}', { x: esc(r.name) })}"></button>
+    <input value="${esc(r.name)}" data-rname="${k}" aria-label="${t('Room name')}">
+    <input type="color" value="${esc(r.color)}" data-rcol="${k}" aria-label="${t('Colour')}" style="width:44px;padding:2px">
+    <button class="x" data-delroom="${k}" aria-label="${t('Delete')}" ${P.rooms.length < 2 ? 'disabled' : ''}>×</button></div>`).join('');
   $('objs').innerHTML = P.objectTypes.map((o, k) => `<div class="item ${mode === 'obj' && k === selObj ? 'sel' : ''}">
-    <button class="sw" data-selobj="${k}" style="${o.occ ? '' : 'background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.13) 0 3px,transparent 3px 8px);'}background-color:#eceae4" aria-label="Place ${esc(o.name)}">${svg(o.icon)}</button>
-    <span class="row" style="gap:6px"><input value="${esc(o.name)}" data-oname="${k}" aria-label="Object name" style="flex:1 1 90px">
-    <select data-oicon="${k}" aria-label="Icon">${Object.keys(ICONS).map(x => `<option value="${x}" ${x === o.icon ? 'selected' : ''}>${ICON_ES[x]}</option>`).join('')}</select></span>
-    <label class="chk"><input type="checkbox" data-oocc="${k}" ${o.occ ? 'checked' : ''}> walkable</label>
-    <button class="x" data-delobj="${k}" aria-label="Delete">×</button></div>`).join('');
+    <button class="sw" data-selobj="${k}" style="${o.occ ? '' : 'background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.13) 0 3px,transparent 3px 8px);'}background-color:#eceae4" aria-label="${t('Place {x}', { x: esc(o.name) })}">${svg(o.icon)}</button>
+    <span class="row" style="gap:6px"><input value="${esc(o.name)}" data-oname="${k}" aria-label="${t('Object name')}" style="flex:1 1 90px">
+    <select data-oicon="${k}" aria-label="${t('Icon')}">${Object.keys(ICONS).map(x => `<option value="${x}" ${x === o.icon ? 'selected' : ''}>${t(ICON_ES[x])}</option>`).join('')}</select></span>
+    <label class="chk"><input type="checkbox" data-oocc="${k}" ${o.occ ? 'checked' : ''}> ${t('walkable')}</label>
+    <button class="x" data-delobj="${k}" aria-label="${t('Delete')}">×</button></div>`).join('');
   $('people').innerHTML = P.people.map((p, k) => `<div class="item" style="grid-template-columns:44px minmax(0,1fr) auto 44px">
     <span class="sw" style="background:#151515;color:#fff;font-weight:600;cursor:default">${esc(initials(p.name))}</span>
-    <input value="${esc(p.name)}" data-pname="${k}" aria-label="Name">
-    <label class="chk"><input type="radio" name="vic" data-vic="${k}" ${k === P.victim ? 'checked' : ''}> victim</label>
-    <button class="x" data-delp="${k}" aria-label="Delete">×</button></div>`).join('');
+    <input value="${esc(p.name)}" data-pname="${k}" aria-label="${t('Name')}">
+    <label class="chk"><input type="radio" name="vic" data-vic="${k}" ${k === P.victim ? 'checked' : ''}> ${t('victim')}</label>
+    <button class="x" data-delp="${k}" aria-label="${t('Delete')}">×</button></div>`).join('');
   const w = $('peopleWarn');
   w.hidden = P.people.length === P.n;
-  w.textContent = `There are ${P.people.length} people and ${P.n} rows: they must match.`;
+  w.textContent = t('There are {a} people and {b} rows: they must match.', { a: P.people.length, b: P.n });
 }
 document.querySelector('.panel').addEventListener('click', e => {
   const d = e.target.closest('[data-selroom],[data-delroom],[data-selobj],[data-delobj],[data-delp]')?.dataset; if (!d) return;
@@ -343,40 +348,40 @@ document.querySelector('.panel').addEventListener('click', e => {
 });
 document.querySelector('.panel').addEventListener('change', e => {
   const d = e.target.dataset;
-  if (d.rname) P.rooms[+d.rname].name = e.target.value.trim() || 'Room';
+  if (d.rname) P.rooms[+d.rname].name = e.target.value.trim() || t('Room');
   else if (d.rcol) P.rooms[+d.rcol].color = e.target.value;
-  else if (d.oname) P.objectTypes[+d.oname].name = e.target.value.trim() || 'Object';
+  else if (d.oname) P.objectTypes[+d.oname].name = e.target.value.trim() || t('Object');
   else if (d.oicon) P.objectTypes[+d.oicon].icon = e.target.value;
   else if (d.oocc) P.objectTypes[+d.oocc].occ = e.target.checked;
-  else if (d.pname) P.people[+d.pname].name = e.target.value.trim() || 'Person';
+  else if (d.pname) P.people[+d.pname].name = e.target.value.trim() || t('Person');
   else if (d.vic) P.victim = +d.vic;
   else return;
   dirty();
 });
-$('addRoom').onclick = () => { P.rooms.push({ name: 'Room ' + (P.rooms.length + 1), color: PALETTE[P.rooms.length % PALETTE.length] }); selRoom = P.rooms.length - 1; mode = 'room'; setMode('room'); dirty(); };
-$('addObj').onclick = () => { P.objectTypes.push({ name: 'Object ' + (P.objectTypes.length + 1), occ: false, icon: 'box' }); selObj = P.objectTypes.length - 1; setMode('obj'); dirty(); };
+$('addRoom').onclick = () => { P.rooms.push({ name: t('Room {n}', { n: P.rooms.length + 1 }), color: PALETTE[P.rooms.length % PALETTE.length] }); selRoom = P.rooms.length - 1; mode = 'room'; setMode('room'); dirty(); };
+$('addObj').onclick = () => { P.objectTypes.push({ name: t('Object {n}', { n: P.objectTypes.length + 1 }), occ: false, icon: 'box' }); selObj = P.objectTypes.length - 1; setMode('obj'); dirty(); };
 $('fitPeople').onclick = () => {
-  while (P.people.length < P.n) P.people.push({ name: 'Person ' + (P.people.length + 1) });
+  while (P.people.length < P.n) P.people.push({ name: t('Person {n}', { n: P.people.length + 1 }) });
   P.people.length = P.n; if (P.victim >= P.n) P.victim = P.n - 1; dirty();
 };
-$('loadSample').onclick = () => { P = clone(SAMPLE); selRoom = selObj = 0; dirty(); };
+$('loadSample').onclick = () => { P = sample(); selRoom = selObj = 0; dirty(); };
 $('blank').onclick = () => {
   const n = P.n;
-  P = { n, rooms: [{ name: 'Room 1', color: PALETTE[0] }], objectTypes: clone(SAMPLE.objectTypes),
+  P = { n, rooms: [{ name: t('Room {n}', { n: 1 }), color: PALETTE[0] }], objectTypes: sample().objectTypes,
     cellRoom: [...Array(n)].map(() => Array(n).fill(0)), cellObj: [...Array(n)].map(() => Array(n).fill(null)),
-    people: [...Array(n)].map((_, k) => ({ name: 'Person ' + (k + 1) })), victim: n - 1, clues: [], clueText: '' };
+    people: [...Array(n)].map((_, k) => ({ name: t('Person {n}', { n: k + 1 }) })), victim: n - 1, clues: [], clueText: '' };
   selRoom = selObj = 0; dirty();
 };
 const loadJSON = txt => {
   const o = JSON.parse(txt);
-  if (!o.n || !Array.isArray(o.cellRoom) || !Array.isArray(o.rooms) || !Array.isArray(o.people)) throw new Error('missing fields: n, rooms, cellRoom, people…');
+  if (!o.n || !Array.isArray(o.cellRoom) || !Array.isArray(o.rooms) || !Array.isArray(o.people)) throw new Error(t('missing fields: n, rooms, cellRoom, people…'));
   o.objectTypes ||= []; o.cellObj ||= [...Array(o.n)].map(() => Array(o.n).fill(null)); o.clues ||= []; o.victim ??= 0;
   P = o; selRoom = selObj = 0; dirty();
 };
-$('applyJson').onclick = () => { try { loadJSON($('json').value); $('jsonMsg').textContent = 'Applied.'; } catch (e) { $('jsonMsg').textContent = 'Invalid JSON: ' + e.message; } };
-$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { loadJSON(await f.text()); $('jsonMsg').textContent = ''; } catch (err) { alertMsg('Could not read the file: ' + err.message); } };
-const alertMsg = t => { $('peopleWarn').hidden = false; $('peopleWarn').textContent = t; };
-const copy = async (txt, btn) => { try { await navigator.clipboard.writeText(txt); const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1400); } catch (e) { btn.textContent = 'Could not copy'; } };
+$('applyJson').onclick = () => { try { loadJSON($('json').value); $('jsonMsg').textContent = t('Applied.'); } catch (e) { $('jsonMsg').textContent = t('Invalid JSON: {why}', { why: e.message }); } };
+$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { loadJSON(await f.text()); $('jsonMsg').textContent = ''; } catch (err) { alertMsg(t('Could not read the file: {why}', { why: err.message })); } };
+const alertMsg = m => { $('peopleWarn').hidden = false; $('peopleWarn').textContent = m; };
+const copy = async (txt, btn) => { try { await navigator.clipboard.writeText(txt); const o = btn.textContent; btn.textContent = t('Copied'); setTimeout(() => btn.textContent = o, 1400); } catch (e) { btn.textContent = t('Could not copy'); } };
 $('copyJson').onclick = e => copy(JSON.stringify(P, null, 1), e.target);
 
 // ---------- clues ----------
@@ -385,16 +390,16 @@ function renderClues() {
   $('clueCount').textContent = P.clues.length ? `${P.clues.length}` : '';
   const W = Core.prepare(P);
   $('clueList').innerHTML = P.clues.length ? P.clues.map((c, k) => `<div class="clue"><span class="n">${k + 1}</span>
-    <div><div>${esc(Core.describe(c))}</div>${c.src ? `<div class="src">“${esc(c.src)}”</div>` : ''}</div>
-    <button class="x" data-delclue="${k}" aria-label="Delete clue">×</button></div>`).join('')
-    : '<p class="mini">No constraints yet. Write the clues above and press “Interpret clues”.</p>';
+    <div><div>${esc(Core.describe(c, I18n.lang))}</div>${c.src ? `<div class="src">“${esc(c.src)}”</div>` : ''}</div>
+    <button class="x" data-delclue="${k}" aria-label="${t('Delete clue')}">×</button></div>`).join('')
+    : `<p class="mini">${t('No constraints yet. Write the clues above and press “Interpret clues”.')}</p>`;
   $('clueJson').value = JSON.stringify(P.clues, null, 1);
-  const bad = W.errors.filter(x => !/people but the grid/.test(x));
-  if (bad.length) $('clueList').insertAdjacentHTML('beforeend', `<p class="warn">${bad.map(esc).join('<br>')}</p>`);
+  const bad = W.errs.filter(x => !/people but the grid/.test(x.m));
+  if (bad.length) $('clueList').insertAdjacentHTML('beforeend', `<p class="warn">${bad.map(x => esc(t(x.m, x.v))).join('<br>')}</p>`);
 }
 $('clueList').onclick = e => { const k = e.target.dataset.delclue; if (k != null) { P.clues.splice(+k, 1); dirty(); } };
 $('clueText').oninput = e => { P.clueText = e.target.value; save(); };
-$('applyClues').onclick = () => { try { const c = JSON.parse($('clueJson').value); if (!Array.isArray(c)) throw new Error('it must be a list'); P.clues = c; dirty(); $('clueJsonMsg').textContent = 'Applied.'; } catch (e) { $('clueJsonMsg').textContent = 'Invalid JSON: ' + e.message; } };
+$('applyClues').onclick = () => { try { const c = JSON.parse($('clueJson').value); if (!Array.isArray(c)) throw new Error(t('it must be a list')); P.clues = c; dirty(); $('clueJsonMsg').textContent = t('Applied.'); } catch (e) { $('clueJsonMsg').textContent = t('Invalid JSON: {why}', { why: e.message }); } };
 
 let samplerP = null;
 const PROV = {
@@ -422,8 +427,8 @@ function showProv() {
   $('prov').value = id;
   $('hybridL').hidden = !ai; $('hybrid').checked = AI.hybrid;
   $('aiBox').hidden = !(ai && id !== 'claude');
-  if (p.model) { $('model').value = AI.models[id] || p.model; $('apiKey').placeholder = 'API key (' + p.key + ')'; $('apiKey').value = AI.keys[id] || ''; }
-  $('provHelp').innerHTML = p.help + (ai && id !== 'claude' ? ' Keys are stored only in this browser and sent straight to the provider; avoid shared computers.' : '');
+  if (p.model) { $('model').value = AI.models[id] || p.model; $('apiKey').placeholder = t('API key ({hint})', { hint: t(p.key) }); $('apiKey').value = AI.keys[id] || ''; }
+  $('provHelp').innerHTML = t(p.help) + (ai && id !== 'claude' ? ' ' + t('Keys are stored only in this browser and sent straight to the provider; avoid shared computers.') : '');
 }
 showProv();
 $('prov').onchange = e => { AI.prov = e.target.value; saveAI(); showProv(); };
@@ -431,14 +436,14 @@ $('hybrid').onchange = e => { AI.hybrid = e.target.checked; saveAI(); };
 $('apiKey').onchange = e => { AI.keys[AI.prov] = e.target.value.trim(); saveAI(); };
 $('model').onchange = e => { AI.models[AI.prov] = e.target.value.trim(); saveAI(); };
 $('forgetKey').onclick = () => { delete AI.keys[AI.prov]; saveAI(); showProv(); };
-const pickJSON = txt => { const m = String(txt).match(/\{[\s\S]*\}|\[[\s\S]*\]/); if (!m) throw { message: 'the reply contained no JSON' }; return JSON.parse(m[0]); };
+const pickJSON = txt => { const m = String(txt).match(/\{[\s\S]*\}|\[[\s\S]*\]/); if (!m) throw { message: t('the reply contained no JSON') }; return JSON.parse(m[0]); };
 async function post(url, headers, body) {
   let r;
   try { r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }); }
-  catch (e) { throw { message: 'could not reach the provider (network or browser blocking?)' }; }
+  catch (e) { throw { message: t('could not reach the provider (network or browser blocking?)') }; }
   const txt = await r.text(); let j = {}; try { j = JSON.parse(txt); } catch (e) { j = { raw: txt }; }
-  if (r.status === 429) throw { message: 'the provider’s rate limit was reached; wait a minute or use another interpreter' };
-  if (!r.ok) throw { message: j.error?.message || j.error || j.message || ('HTTP error ' + r.status) };
+  if (r.status === 429) throw { message: t('the provider’s rate limit was reached; wait a minute or use another interpreter') };
+  if (!r.ok) throw { message: j.error?.message || j.error || j.message || t('HTTP error {n}', { n: r.status }) };
   return j;
 }
 async function askAI(prompt) {
@@ -446,7 +451,7 @@ async function askAI(prompt) {
   const msgs = [{ role: 'user', content: prompt }];
   if (id === 'claude') {
     const s = await (samplerP ||= window.claude.use('sample'));
-    if (!s) throw { message: 'Claude is not available here: choose another interpreter' };
+    if (!s) throw { message: t('Claude is not available here: choose another interpreter') };
     return s.json(prompt, { modelTier: 'default' });
   }
   if (id === 'pollinations') {
@@ -455,7 +460,7 @@ async function askAI(prompt) {
       : await post('https://text.pollinations.ai/openai', {}, { model, messages: msgs, temperature: 0, referrer: 'whodunit-optimized' });
     return pickJSON(j.choices?.[0]?.message?.content ?? j.raw ?? '');
   }
-  if (!key) throw { message: 'enter the API key in the box below' };
+  if (!key) throw { message: t('enter the API key in the box below') };
   if (id === 'groq') {
     const j = await post('https://api.groq.com/openai/v1/chat/completions', { authorization: 'Bearer ' + key },
       { model, temperature: 0, response_format: { type: 'json_object' }, messages: msgs });
@@ -504,26 +509,26 @@ $('interpret').onclick = async () => {
       const r = ClueParser.parse(text, P); clues = r.clues; un = r.unparsed; rest = un.join('\n');
     }
     if (AI.prov !== 'rules' && rest.trim()) {
-      msg.textContent = 'Asking the AI…';
+      msg.textContent = t('Asking the AI…');
       try {
         const out = await askAI(promptFor(rest));
         const extra = Array.isArray(out) ? out : out.clues || [];
         viaAI = extra.length; clues = [...clues, ...extra]; un = out.unparsed || [];
       } catch (e) {
-        note = 'AI: ' + (e.code === 'not_granted' ? 'no permission to ask Claude' : e.code === 'rate_limited' ? 'too many requests, wait a moment' : (e.message || e)) + '.';
-        if (!AI.hybrid) { msg.textContent = note + ' Your constraints were not changed.'; return; }
+        note = t('AI: {why}.', { why: e.code === 'not_granted' ? t('no permission to ask Claude') : e.code === 'rate_limited' ? t('too many requests, wait a moment') : (e.message || e) });
+        if (!AI.hybrid) { msg.textContent = note + ' ' + t('Your constraints were not changed.'); return; }
         note = ' ' + note;
       }
     }
     P.clues = clues; P.clueText = text; result = null; save(); renderAll();
-    msg.textContent = `${clues.length} constraints${viaAI ? ` (${viaAI} from the AI)` : ''}.` + (un.length ? ` Not understood: ${un.join(' · ')}` : ' Review them, then go to Solve.') + note;
+    msg.textContent = (viaAI ? t('{n} constraints ({k} from the AI).', { n: clues.length, k: viaAI }) : t('{n} constraints.', { n: clues.length })) + ' ' + (un.length ? t('Not understood: {list}', { list: un.join(' · ') }) : t('Review them, then go to Solve.')) + note;
   } finally { btn.disabled = false; }
 };
 
 // ---------- solve ----------
 let highsP = null;
 const CDN = 'https://cdn.jsdelivr.net/npm/highs@1.16.0/build/';
-const loadScript = src => new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => { sc.remove(); ko(new Error('no se pudo cargar ' + src)); }; document.body.appendChild(sc); });
+const loadScript = src => new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => { sc.remove(); ko(new Error(t('could not load {src}', { src }))); }; document.body.appendChild(sc); });
 const loadHighs = () => highsP ||= (async () => {
   let base = '';
   try { await loadScript('highs.js'); } catch (e) { base = CDN; await loadScript(CDN + 'highs.js'); }
@@ -531,66 +536,84 @@ const loadHighs = () => highsP ||= (async () => {
 })();
 const setEngine = e => { engine = e; $('eLP').setAttribute('aria-pressed', e === 'lp'); $('eCP').setAttribute('aria-pressed', e === 'cp'); };
 $('eLP').onclick = () => setEngine('lp'); $('eCP').onclick = () => setEngine('cp');
-const fmt = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2) + ' s';
-const where = c => `row ${c.i + 1}, col ${c.j + 1}`;
+const fmt = ms => ms < 1000 ? Math.round(ms) + ' ms' : I18n.num(ms / 1000, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' s';
+const where = c => t('row {i}, col {j}', { i: c.i + 1, j: c.j + 1 });
+const errHTML = W => W.errs.map(e => esc(t(e.m, e.v))).join('<br>');
+// R = what the last solve produced; renderResult() draws it in the current language
+let R = null;
+function renderResult() {
+  const out = $('result');
+  if (!R) { out.innerHTML = ''; return; }
+  if (R.busy) { out.innerHTML = `<div class="msg">${t('Solving…')}</div>`; return; }
+  if (R.errors) { out.innerHTML = `<div class="msg bad">${errHTML(R.errors)}</div>`; return; }
+  if (R.fail) { out.innerHTML = `<div class="msg bad">${esc(t(R.fail.m, R.fail.v))}</div>`; return; }
+  if (R.lp) $('lpInfo').textContent = t('{nv} binary variables · {nc} constraints', { nv: R.nv, nc: R.nc });
+  const sols = R.sols;
+  if (!sols.length) {
+    out.innerHTML = `<div class="stat"><div><b>${esc(t(R.status))}</b><span>${t('status')}</span></div><div><b>${fmt(R.ms)}</b><span>${t('time')}</span></div></div>
+    <div class="msg bad">${t('No arrangement satisfies every clue. Check the scene (too many blocked squares? rooms painted right?) and how the clues were translated.')}</div>`;
+    return;
+  }
+  const mk = s => P.people.map((p, k) => `<tr><td>${esc(p.name)}${k === P.victim ? ' ' + t('(victim)') : ''}</td><td>${esc(P.rooms[s[k].r]?.name)}</td><td>${where(s[k])}</td></tr>`).join('');
+  const u = R.u, uniqTxt = u === 'unica' ? t('Yes') : u === 'otra' ? t('No') : u === 'limite' ? '?' : '—';
+  out.innerHTML = `<div class="stat">
+      <div><b>${esc(P.people[murderer(sols[0])]?.name)}</b><span>${t('murderer')}</span></div>
+      <div><b>${fmt(R.ms)}</b><span>${R.engine === 'cp' ? t('time · {n} nodes', { n: R.nodes }) : t('time')}</span></div>
+      <div><b>${uniqTxt}</b><span>${t('unique solution')}</span></div></div>
+    ${u === 'unica' ? `<div class="msg good">${R.engine === 'lp' ? t('Adding the cut Σ x<sub>p,c*(p)</sub> ≤ {k}, which excludes this solution, makes the model infeasible: the solution is unique.', { k: P.n - 1 }) : t('Exhaustive search finds no other solution: it is unique.')}</div>` : ''}
+    ${u === 'otra' ? `<div class="msg bad">${t('There is at least one other solution: clues are missing or one was mistranslated.')} <button id="flip" style="margin-left:6px">${shown ? t('Show the first') : t('Show the other')}</button></div>` : ''}
+    ${u === 'limite' ? `<div class="msg">${t('The search hit its node limit before confirming uniqueness; use the integer program.')}</div>` : ''}
+    <div class="scroll" style="margin-top:12px"><table style="width:100%;border-collapse:collapse" class="sol"><thead><tr><th>${t('Person')}</th><th>${t('Room')}</th><th>${t('Position')}</th></tr></thead><tbody id="solBody">${mk(sols[shown])}</tbody></table></div>`;
+  const fl = $('flip');
+  if (fl) fl.onclick = () => { shown = 1 - shown; renderResult(); renderBoard(); };
+}
 
 $('go').onclick = async () => {
-  const W = Core.prepare(P), out = $('result');
-  if (W.errors.length) { out.innerHTML = `<div class="msg bad">${W.errors.map(esc).join('<br>')}</div>`; return; }
-  $('go').disabled = true; out.innerHTML = '<div class="msg">Solving…</div>';
+  const W = Core.prepare(P);
+  if (W.errors.length) { R = { errors: W }; renderResult(); return; }
+  $('go').disabled = true; R = { busy: true }; renderResult();
   await new Promise(r => setTimeout(r, 30));
   const lp = Core.buildLP(W);
   $('lp').textContent = lp; $('lpBox').hidden = false;
   const nv = (lp.split('Binary')[1].match(/x_/g) || []).length, nc = (lp.split('Subject To')[1].split('Binary')[0].match(/^ \S+:/gm) || []).length;
-  $('lpInfo').textContent = `${nv} variables binarias · ${nc} restricciones`;
   const t0 = performance.now();
-  let sols = [], status = '', note = '';
+  let sols = [], status = '', u = '', nodes = 0;
   try {
     if (engine === 'lp') {
-      $('engineMsg').textContent = 'Loading HiGHS…';
-      let h; try { h = await loadHighs(); } catch (e) { highsP = null; throw new Error('Could not load HiGHS (' + e.message + '). Try the constraint search engine.'); }
+      $('engineMsg').textContent = t('Loading HiGHS…');
+      let h; try { h = await loadHighs(); } catch (e) { highsP = null; throw { m: 'Could not load HiGHS ({why}). Try the constraint search engine.', v: { why: e.message } }; }
       $('engineMsg').textContent = '';
       const r = h.solve(lp);
       status = r.Status;
       if (r.Status === 'Optimal') {
         sols.push(Core.parseSol(W, r));
-        if ($('uniq').checked) { const r2 = h.solve(Core.buildLP(W, [sols[0]])); if (r2.Status === 'Optimal') sols.push(Core.parseSol(W, r2)); note = r2.Status === 'Optimal' ? 'otra' : 'unica'; }
+        if ($('uniq').checked) { const r2 = h.solve(Core.buildLP(W, [sols[0]])); if (r2.Status === 'Optimal') sols.push(Core.parseSol(W, r2)); u = r2.Status === 'Optimal' ? 'otra' : 'unica'; }
       }
     } else {
       const r = Core.solveCP(W, $('uniq').checked ? 2 : 1);
-      sols = r.sols; status = sols.length ? 'Optimal' : (r.complete ? 'Infeasible' : 'Limit');
-      if ($('uniq').checked && sols.length) note = sols.length > 1 ? 'otra' : r.complete ? 'unica' : 'limite';
-      if (!r.complete && !sols.length) status = 'Search limit';
-      note += '|' + r.nodes;
+      sols = r.sols; status = sols.length ? 'Optimal' : (r.complete ? 'Infeasible' : 'Search limit');
+      if ($('uniq').checked && sols.length) u = sols.length > 1 ? 'otra' : r.complete ? 'unica' : 'limite';
+      nodes = r.nodes;
     }
-  } catch (e) { out.innerHTML = `<div class="msg bad">${esc(e.message)}</div>`; $('go').disabled = false; return; }
+  } catch (e) { R = { fail: e.m ? e : { m: String(e.message || e) } }; $('go').disabled = false; renderResult(); return; }
   const ms = performance.now() - t0;
   $('go').disabled = false;
-  const [u, nodes] = note.split('|');
   result = { sols }; shown = 0;
-  renderBoard();
-  if (!sols.length) {
-    out.innerHTML = `<div class="stat"><div><b>${esc(status)}</b><span>status</span></div><div><b>${fmt(ms)}</b><span>time</span></div></div>
-    <div class="msg bad">No arrangement satisfies every clue. Check the scene (too many blocked squares? rooms painted right?) and how the clues were translated.</div>`;
-    return;
-  }
-  const mk = s => P.people.map((p, k) => `<tr><td>${esc(p.name)}${k === P.victim ? ' (victim)' : ''}</td><td>${esc(P.rooms[s[k].r]?.name)}</td><td>${where(s[k])}</td></tr>`).join('');
-  const uniqTxt = u === 'unica' ? 'Yes' : u === 'otra' ? 'No' : u === 'limite' ? '?' : '—';
-  out.innerHTML = `<div class="stat">
-      <div><b>${esc(P.people[murderer(sols[0])]?.name)}</b><span>murderer</span></div>
-      <div><b>${fmt(ms)}</b><span>time${engine === 'cp' ? ' · ' + nodes + ' nodes' : ''}</span></div>
-      <div><b>${uniqTxt}</b><span>unique solution</span></div></div>
-    ${u === 'unica' ? `<div class="msg good">${engine === 'lp' ? 'Adding the cut Σ x<sub>p,c*(p)</sub> ≤ ' + (P.n - 1) + ', which excludes this solution, makes the model infeasible: the solution is unique.' : 'Exhaustive search finds no other solution: it is unique.'}</div>` : ''}
-    ${u === 'otra' ? `<div class="msg bad">There is at least one other solution: clues are missing or one was mistranslated. <button id="flip" style="margin-left:6px">Show the other</button></div>` : ''}
-    ${u === 'limite' ? `<div class="msg">The search hit its node limit before confirming uniqueness; use the integer program.</div>` : ''}
-    <div class="scroll" style="margin-top:12px"><table style="width:100%;border-collapse:collapse" class="sol"><thead><tr><th>Person</th><th>Room</th><th>Position</th></tr></thead><tbody id="solBody">${mk(sols[0])}</tbody></table></div>`;
-  const fl = $('flip');
-  if (fl) fl.onclick = () => { shown = 1 - shown; fl.textContent = shown ? 'Show the first' : 'Show the other'; $('solBody').innerHTML = mk(sols[shown]); renderBoard(); };
+  R = { sols, status, ms, u, nodes, engine, lp: true, nv, nc };
+  renderBoard(); renderResult();
 };
 $('copyLP').onclick = e => copy($('lp').textContent, e.target);
 
 addEventListener('resize', () => { const b = $('board'); b.style.setProperty('--tf', Math.max(8, Math.min(17, b.clientWidth / P.n * 0.36)).toFixed(1) + 'px'); });
-function renderAll() { renderBoard(); renderSide(); renderClues(); if (!result) { $('result').innerHTML = ''; } }
+function renderAll() { renderBoard(); renderSide(); renderClues(); showProv(); if (!result) R = null; renderResult(); }
+document.querySelectorAll('a[href="index.html"]').forEach(a => a.addEventListener('click', () => { a.href = 'index.html?lang=' + I18n.lang; }));
+// if the board still holds the untouched example, swap it for the example in the new language
+let sampleSnap = JSON.stringify(sample());
+document.addEventListener('langchange', () => {
+  if (JSON.stringify(P) === sampleSnap) { P = sample(); save(); }
+  sampleSnap = JSON.stringify(sample());
+  renderAll();
+});
 renderAll();
 }
 </script>

@@ -4,6 +4,10 @@
 
 **Live:** https://miguelortegamier.github.io/murdoku-solver/
 
+## Languages
+
+English and Spanish, with a switch in the header (**ES / EN**). The site picks `?lang=es` or `?lang=en` from the address first, then the visitor's last choice, then the browser's language, so you can send a link that opens in the right language. Texts live in English in the pages and in Spanish in `i18n.es.js`; `npm test` fails if any visible text lacks a translation. See `CLAUDE.md` for the rules when changing the site.
+
 ## The story (index.html)
 
 Four acts, designed both to be projected in class (button **Present**: full screen, larger text, ← → between sections) and to be played on a phone after receiving the link:
@@ -73,8 +77,10 @@ Clue types (`t`): `room`, `row`, `col`, `on`, `beside` (person `p`), `sameRoom`,
 - `core.js`: puzzle model: validation, LP generator, constraint search, clue checks and descriptions.
 - `parser.js`: rule-based clue interpreter (English and Spanish).
 - `roster.js`: staff roster model.
+- `i18n.js`, `i18n.es.js`: language switch and Spanish translations.
 - `og.png`: preview image for links shared in messaging apps.
-- `tests/`: Node tests (`npm install && npm test`).
+- `tests/`: Node tests (`npm install && npm test`), including the translation check.
+- `CLAUDE.md`: rules for changing the repository (both languages, tests).
 
 HiGHS is loaded from `cdn.jsdelivr.net/npm/highs@1.16.0`.
 

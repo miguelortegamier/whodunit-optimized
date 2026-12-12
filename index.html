@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Whodunit, Optimized · Every clue is a constraint</title>
+<title data-t>Whodunit, Optimized · Every clue is a constraint</title>
 <meta name="description" content="A murder, six suspects and five clues. Try to solve it yourself, then watch an optimization model crack it in milliseconds, and see how the very same idea builds a staff roster.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Whodunit, Optimized · Every clue is a constraint">
@@ -49,12 +49,14 @@ html.present section>.wrap{width:100%}
 .bar nav a{color:#cfccc4;text-decoration:none;padding:10px 10px;font-size:15px;border-radius:8px}
 .bar nav a:hover{color:#fff;background:#2a2a28}
 .bar button{background:transparent;color:#f7f6f2;border-color:#555;min-height:40px;font-size:15px}
+.bar [data-lang-toggle]{min-width:52px;padding:0 10px;font-weight:600}
 @media(max-width:760px){.bar nav{display:none}}
 </style>
 <header class="bar"><div class="wrap">
-  <b>Whodunit, Optimized</b>
-  <nav aria-label="Sections"><a href="#case">The case</a><a href="#think">How a computer thinks</a><a href="#scale">Why not by hand?</a><a href="#roster">At work</a><a href="lab.html">Under the hood</a></nav>
-  <button id="present" title="Full screen, larger text; arrow keys move between sections">Present</button>
+  <b translate="no">Whodunit, Optimized</b>
+  <nav aria-label="Sections" data-ta="aria-label"><a href="#case" data-t>The case</a><a href="#think" data-t>How a computer thinks</a><a href="#scale" data-t>Why not by hand?</a><a href="#roster" data-t>At work</a><a href="lab.html" data-t>Under the hood</a></nav>
+  <button data-lang-toggle translate="no">ES</button>
+  <button id="present" title="Full screen, larger text; arrow keys move between sections" data-ta="title" data-t>Present</button>
 </div></header>
 
 <style>
@@ -106,30 +108,30 @@ html.present section>.wrap{width:100%}
 </style>
 <section id="case"><div class="wrap case">
   <div class="intro">
-    <h1>Whodunit, Optimized</h1>
-    <p class="tagline">Every clue is a constraint.</p>
-    <p class="sub">Solve murder mysteries with Operations Research.</p>
-    <div class="kicker">Case file #001 · Villa Ortega</div>
-    <h2 class="casehead">A murder. Six suspects. Five clues.</h2>
-    <p class="lead">Victor was found dead in his villa. Everyone was standing somewhere in the house at the time. Work out where, and you'll know who did it.</p>
+    <h1 translate="no">Whodunit, Optimized</h1>
+    <p class="tagline" data-t>Every clue is a constraint.</p>
+    <p class="sub" data-t>Solve murder mysteries with Operations Research.</p>
+    <div class="kicker" data-t>Case file #001 · Villa Ortega</div>
+    <h2 class="casehead" data-t>A murder. Six suspects. Five clues.</h2>
+    <p class="lead" data-t>Victor was found dead in his villa. Everyone was standing somewhere in the house at the time. Work out where, and you'll know who did it.</p>
   </div>
   <div class="info">
-    <h3 style="font-family:inherit;font-weight:600;font-size:16px;margin-bottom:6px">The clues</h3>
+    <h3 style="font-family:inherit;font-weight:600;font-size:16px;margin-bottom:6px" data-t>The clues</h3>
     <ul class="clues" id="clues"></ul>
     <div class="rules">
-      <h3>House rules</h3>
+      <h3 data-t>House rules</h3>
       <ul id="houseRules"></ul>
     </div>
   </div>
   <div class="play">
-    <div id="playBoard" class="board" aria-label="Floor plan"></div>
+    <div id="playBoard" class="board" aria-label="Floor plan" data-ta="aria-label"></div>
     <div id="legend" class="legend"></div>
-    <div class="chips" id="chips" role="group" aria-label="Pick a person, then tap a square"></div>
-    <p class="hint" id="hint">Pick a person, then tap a square to place them. Tap again to remove.</p>
+    <div class="chips" id="chips" role="group" aria-label="Pick a person, then tap a square" data-ta="aria-label"></div>
+    <p class="hint" id="hint" data-t>Pick a person, then tap a square to place them. Tap again to remove.</p>
     <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
-      <span class="timer" id="timer">0:00</span>
-      <button id="reset">Start over</button>
-      <button id="giveup">Show me how a computer does it</button>
+      <span class="timer" id="timer" translate="no">0:00</span>
+      <button id="reset" data-t>Start over</button>
+      <button id="giveup" data-t>Show me how a computer does it</button>
     </div>
     <div id="won" class="won" hidden></div>
   </div>
@@ -163,22 +165,22 @@ label.math-t{display:inline-flex;gap:8px;align-items:center;margin-top:12px;font
 label.math-t input{width:18px;height:18px}
 </style>
 <section id="think"><div class="wrap">
-  <div class="kicker" style="color:var(--tape)">Act 2</div>
-  <h2>How a computer cracks the case</h2>
-  <p class="lead">It doesn't guess and it doesn't get tired. It turns every clue into a rule that rules out possibilities, then lets a solver search what's left.</p>
+  <div class="kicker" style="color:var(--tape)" data-t>Act 2</div>
+  <h2 data-t>How a computer cracks the case</h2>
+  <p class="lead" data-t>It doesn't guess and it doesn't get tired. It turns every clue into a rule that rules out possibilities, then lets a solver search what's left.</p>
   <div class="think">
     <div>
-      <div id="thinkBoard" class="board" aria-label="Floor plan showing where each suspect could still be"></div>
+      <div id="thinkBoard" class="board" aria-label="Floor plan showing where each suspect could still be" data-ta="aria-label"></div>
     </div>
     <div class="stepcard" aria-live="polite">
       <div class="stepnum" id="stepNum"></div>
       <h3 id="stepTitle"></h3>
       <p class="plain" id="stepPlain"></p>
-      <label class="math-t"><input type="checkbox" id="showMath"> Show the maths</label>
+      <label class="math-t"><input type="checkbox" id="showMath"> <span data-t>Show the maths</span></label>
       <div class="math" id="stepMath" hidden></div>
       <div class="bars" id="bars"></div>
       <div class="combo" id="combo"></div>
-      <div class="stepnav"><button id="prev">Back</button><button id="next" class="pri">Next clue</button></div>
+      <div class="stepnav"><button id="prev" data-t>Back</button><button id="next" class="pri" data-t>Next clue</button></div>
       <div class="dots" id="dots"></div>
     </div>
   </div>
@@ -197,20 +199,20 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
 .fact span{color:var(--mute);font-size:15px}
 </style>
 <section id="scale"><div class="wrap">
-  <div class="kicker">Act 3</div>
-  <h2>Why not just do it by hand?</h2>
-  <p class="lead">Six suspects is a nice puzzle. Real problems have hundreds of people, machines or trucks, and the number of possibilities explodes.</p>
+  <div class="kicker" data-t>Act 3</div>
+  <h2 data-t>Why not just do it by hand?</h2>
+  <p class="lead" data-t>Six suspects is a nice puzzle. Real problems have hundreds of people, machines or trucks, and the number of possibilities explodes.</p>
   <div class="scale">
     <div>
-      <label for="n" style="font-weight:600">Size of the house: <span id="nLab"></span></label>
+      <label for="n" style="font-weight:600"><span data-t>Size of the house:</span> <span id="nLab" translate="no"></span></label>
       <input id="n" type="range" min="4" max="25" value="6">
-      <p style="margin-top:14px;color:var(--mute)">Ways to place everyone, one per row and one per column:</p>
+      <p style="margin-top:14px;color:var(--mute)" data-t>Ways to place everyone, one per row and one per column:</p>
       <div class="big" id="ways"></div>
     </div>
     <div class="facts">
-      <div class="fact"><b id="human"></b><span>checking a billion arrangements per second, one by one</span></div>
-      <div class="fact"><b id="solver"></b><span>for an optimization solver, in the tests behind this demo: it never looks at most of them</span></div>
-      <div class="fact"><b>Proof, not luck</b><span>The solver also proves there is no other answer, or that no answer exists at all.</span></div>
+      <div class="fact"><b id="human"></b><span data-t>checking a billion arrangements per second, one by one</span></div>
+      <div class="fact"><b id="solver"></b><span data-t>for an optimization solver, in the tests behind this demo: it never looks at most of them</span></div>
+      <div class="fact"><b data-t>Proof, not luck</b><span data-t>The solver also proves there is no other answer, or that no answer exists at all.</span></div>
     </div>
   </div>
 </div></section>
@@ -229,7 +231,7 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
 .rc.M{background:#f4c95d;border-color:#f4c95d;color:#151515}
 .rc.A{background:#8cc6ef;border-color:#8cc6ef;color:#151515}
 .rc.N{background:#3b3a6b;border-color:#3b3a6b;color:#fff}
-.rc.req::after{content:"off?";position:absolute;top:1px;right:3px;font-size:10px;font-weight:600;color:var(--red)}
+.rc.req::after{content:attr(data-off);position:absolute;top:1px;right:3px;font-size:10px;font-weight:600;color:var(--red)}
 @media(max-width:600px){.rgrid .nm{font-size:13px}.rc{min-height:40px}.rc.req::after{content:"✋";font-size:11px}}
 .rc.req.kept{outline:3px solid var(--ok);outline-offset:-3px}
 .rc.req.broken{outline:3px solid var(--red);outline-offset:-3px}
@@ -244,23 +246,23 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
 .rres.bad{border-color:var(--red)}
 </style>
 <section id="roster"><div class="wrap">
-  <div class="kicker">Act 4</div>
-  <h2>Now swap the suspects for your staff</h2>
-  <p class="lead">Behind the puzzle there's a very ordinary business problem: put the right person in the right place at the right time, without breaking any rules.</p>
+  <div class="kicker" data-t>Act 4</div>
+  <h2 data-t>Now swap the suspects for your staff</h2>
+  <p class="lead" data-t>Behind the puzzle there's a very ordinary business problem: put the right person in the right place at the right time, without breaking any rules.</p>
   <div class="map" id="map"></div>
   <div class="rlay">
     <div>
       <div class="scroll" style="overflow-x:auto"><div id="rgrid" class="rgrid"></div></div>
-      <div class="rkey"><span><i style="background:#f4c95d"></i>Morning</span><span><i style="background:#8cc6ef"></i>Afternoon</span><span><i style="background:#3b3a6b"></i>Night</span><span><i style="border:1.5px solid var(--line)"></i>Day off</span></div>
-      <p class="hint">Tap a square to ask for that day off. Needed every day: 2 mornings, 2 afternoons, 1 night.</p>
+      <div class="rkey"><span><i style="background:#f4c95d"></i><span data-t>Morning</span></span><span><i style="background:#8cc6ef"></i><span data-t>Afternoon</span></span><span><i style="background:#3b3a6b"></i><span data-t>Night</span></span><span><i style="border:1.5px solid var(--line)"></i><span data-t>Day off</span></span></div>
+      <p class="hint" data-t>Tap a square to ask for that day off. Needed every day: 2 mornings, 2 afternoons, 1 night.</p>
     </div>
     <div>
       <div class="ropts">
-        <label><input type="checkbox" id="rNM" checked><span><b>Rest after nights.</b> Nobody works a morning straight after a night.</span></label>
-        <label><input type="checkbox" id="rMN" checked><span><b>At most 2 nights</b> per person each week.</span></label>
-        <label><input type="checkbox" id="rMD"><span><b>At most 5 working days</b> per person.</span></label>
+        <label><input type="checkbox" id="rNM" checked><span data-t="html"><b>Rest after nights.</b> Nobody works a morning straight after a night.</span></label>
+        <label><input type="checkbox" id="rMN" checked><span data-t="html"><b>At most 2 nights</b> per person each week.</span></label>
+        <label><input type="checkbox" id="rMD"><span data-t="html"><b>At most 5 working days</b> per person.</span></label>
       </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button id="rgo" class="pri">Build the roster</button><button id="rclear">Clear requests</button></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button id="rgo" class="pri" data-t>Build the roster</button><button id="rclear" data-t>Clear requests</button></div>
       <div id="rres" class="rres" hidden aria-live="polite"></div>
     </div>
   </div>
@@ -280,19 +282,19 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
 </style>
 <section id="or"><div class="wrap or">
   <div>
-    <div class="kicker">Case closed</div>
-    <h2>This is Operations Research</h2>
-    <p class="lead" style="margin-top:16px">Describe your decisions, your rules and what you care about. A mathematical model and a solver find the best plan, prove it, and redo it in seconds when something changes.</p>
+    <div class="kicker" data-t>Case closed</div>
+    <h2 data-t>This is Operations Research</h2>
+    <p class="lead" style="margin-top:16px" data-t>Describe your decisions, your rules and what you care about. A mathematical model and a solver find the best plan, prove it, and redo it in seconds when something changes.</p>
     <div class="cta">
-      <a href="lab.html" class="pri">Look under the hood</a>
-      <button id="share">Share this case</button>
+      <a href="lab.html" class="pri" data-t>Look under the hood</a>
+      <button id="share" data-t>Share this case</button>
     </div>
   </div>
   <div class="uses">
-    <div><b>Scheduling</b><span>Shifts, crews, classes, surgeries, maintenance windows.</span></div>
-    <div><b>Logistics</b><span>Routes, loads, warehouses, deliveries.</span></div>
-    <div><b>Production</b><span>What to make, when, and on which machine.</span></div>
-    <div><b>Planning</b><span>Budgets, portfolios, capacity, inventory.</span></div>
+    <div><b data-t>Scheduling</b><span data-t>Shifts, crews, classes, surgeries, maintenance windows.</span></div>
+    <div><b data-t>Logistics</b><span data-t>Routes, loads, warehouses, deliveries.</span></div>
+    <div><b data-t>Production</b><span data-t>What to make, when, and on which machine.</span></div>
+    <div><b data-t>Planning</b><span data-t>Budgets, portfolios, capacity, inventory.</span></div>
   </div>
 </div></section>
 
@@ -302,10 +304,12 @@ footer p{max-width:90ch}
 footer a{color:#f2f1ec}
 </style>
 <footer><div class="wrap">
-  <p><b style="color:#f2f1ec">About the puzzle.</b> The game on this page is inspired by <a href="https://murdoku.com/" target="_blank" rel="noopener">Murdoku</a>, the “sudoku meets murder mystery” puzzles created by Manuel Garand. Murdoku™ is a trademark of Digivoid Studios Inc. This site is an independent, non-commercial educational demonstration of optimization techniques; it is not affiliated with, sponsored or endorsed by Manuel Garand or Digivoid Studios Inc. The case, characters, floor plan and roster on this page are original. To play the real puzzles and get the books, visit <a href="https://murdoku.com/" target="_blank" rel="noopener">murdoku.com</a>.</p>
-  <p>Provided as is, for teaching and demonstration. Made by Miguel Ortega Mier (Universidad Politécnica de Madrid). Solver: <a href="https://highs.dev/" target="_blank" rel="noopener">HiGHS</a>, open source.</p>
+  <p data-t="html"><b style="color:#f2f1ec">About the puzzle.</b> The game on this page is inspired by <a href="https://murdoku.com/" target="_blank" rel="noopener">Murdoku</a>, the “sudoku meets murder mystery” puzzles created by Manuel Garand. Murdoku™ is a trademark of Digivoid Studios Inc. This site is an independent, non-commercial educational demonstration of optimization techniques; it is not affiliated with, sponsored or endorsed by Manuel Garand or Digivoid Studios Inc. The case, characters, floor plan and roster on this page are original. To play the real puzzles and get the books, visit <a href="https://murdoku.com/" target="_blank" rel="noopener">murdoku.com</a>.</p>
+  <p data-t="html">Provided as is, for teaching and demonstration. Made by Miguel Ortega Mier (Universidad Politécnica de Madrid). Solver: <a href="https://highs.dev/" target="_blank" rel="noopener">HiGHS</a>, open source.</p>
 </div></footer>
 
+<script src="i18n.es.js"></script>
+<script src="i18n.js"></script>
 <script src="core.js"></script>
 <script src="roster.js"></script>
 <script>
@@ -330,6 +334,7 @@ const W = Core.prepare(CASE), N = W.N, V = CASE.victim;
 const SOL = Core.solveCP(W, 1).sols[0];
 const killer = SOL.findIndex((c, p) => p !== V && c.r === SOL[V].r);
 const ini = p => CASE.people[p].name[0];
+const roomName = r => t(CASE.rooms[r].name), objName = o => t(CASE.objectTypes[o].name);
 
 function drawBoard(el, o = {}) {
   const n = W.n, at = {};
@@ -340,11 +345,12 @@ function drawBoard(el, o = {}) {
     const k = c.i * n + c.j, ot = c.o != null ? CASE.objectTypes[c.o] : null;
     const th = (a, b) => { const i = c.i + a, j = c.j + b; return i < 0 || j < 0 || i >= n || j >= n || CASE.cellRoom[i][j] !== c.r; };
     const sd = [th(-1, 0), th(0, 1), th(1, 0), th(0, -1)];
-    const st = `background-color:${CASE.rooms[c.r].color};border-style:solid;border-width:${sd.map(t => t ? '1.5px' : '.5px').join(' ')};border-color:${sd.map(t => t ? '#151515' : 'rgba(0,0,0,.22)').join(' ')}`;
+    const st = `background-color:${CASE.rooms[c.r].color};border-style:solid;border-width:${sd.map(x => x ? '1.5px' : '.5px').join(' ')};border-color:${sd.map(x => x ? '#151515' : 'rgba(0,0,0,.22)').join(' ')}`;
     const p = at[k];
     const cls = ['cell', ot && !ot.occ ? 'block' : '', o.tap ? 'tap' : '', o.dim && o.dim(c) ? 'dim' : '', o.cand && o.cand(c) ? 'cand' : ''].join(' ');
-    const tok = p != null ? `<span class="tok ${p === V ? 'vic' : ''} ${o.killer && p === killer ? 'mur' : ''} ${o.clash && o.clash(p) ? 'clash' : ''} ${o.anim && o.anim(p) ? 'new' : ''}">${ini(p)}</span>` : '';
-    h += `<div class="${cls}" data-k="${k}" style="${st}" role="${o.tap ? 'button' : 'img'}" aria-label="Row ${c.i + 1}, column ${c.j + 1}, ${CASE.rooms[c.r].name}${ot ? ', ' + ot.name : ''}${p != null ? ', ' + CASE.people[p].name : ''}">${ot ? svg(ot.icon) : ''}${tok}</div>`;
+    const tok = p != null ? `<span class="tok ${p === V ? 'vic' : ''} ${o.killer && p === killer ? 'mur' : ''} ${o.clash && o.clash(p) ? 'clash' : ''} ${o.anim && o.anim(p) ? 'new' : ''}" translate="no">${ini(p)}</span>` : '';
+    const lab = t('Row {i}, column {j}, {room}', { i: c.i + 1, j: c.j + 1, room: roomName(c.r) }) + (ot ? ', ' + objName(c.o) : '') + (p != null ? ', ' + CASE.people[p].name : '');
+    h += `<div class="${cls}" data-k="${k}" style="${st}" role="${o.tap ? 'button' : 'img'}" aria-label="${lab}">${ot ? svg(ot.icon) : ''}${tok}</div>`;
   }
   el.innerHTML = h;
   el.style.setProperty('--tf', Math.max(10, Math.min(22, (el.clientWidth || 500) / n * 0.34)).toFixed(1) + 'px');
@@ -357,21 +363,32 @@ const HOUSE = [
   '“Beside” means the square next to it, up, down, left or right, in the same room.',
   'The murderer is the only person who was alone in a room with Victor.'
 ];
-let pos = Array(N).fill(null), last = -1, sel = 0, t0 = null, tick = null, done = false;
-$('legend').innerHTML = CASE.rooms.map(r => `<span><i style="background:${r.color}"></i>${r.name}</span>`).join('') +
-  CASE.objectTypes.map(o => `<span>${svg(o.icon)}${o.name}${o.occ ? '' : ' (no)'}</span>`).join('');
-$('clues').innerHTML = CASE.clues.map((c, k) => `<li><span class="st" id="cs${k}"></span><span>${c.src}</span></li>`).join('');
-$('houseRules').innerHTML = HOUSE.map((t, k) => `<li><span class="st" id="hs${k}"></span><span>${t}</span></li>`).join('');
+const HINT = 'Pick a person, then tap a square to place them. Tap again to remove.';
+let pos = Array(N).fill(null), last = -1, sel = 0, t0 = null, tick = null, done = false, solvedIn = '';
+function renderStatic1() {
+  $('legend').innerHTML = CASE.rooms.map((r, k) => `<span><i style="background:${r.color}"></i>${roomName(k)}</span>`).join('') +
+    CASE.objectTypes.map((o, k) => `<span>${svg(o.icon)}${objName(k)}${o.occ ? '' : ' ' + t('(no)')}</span>`).join('');
+  $('clues').innerHTML = CASE.clues.map((c, k) => `<li><span class="st" id="cs${k}"></span><span>${t(c.src)}</span></li>`).join('');
+  $('houseRules').innerHTML = HOUSE.map((x, k) => `<li><span class="st" id="hs${k}"></span><span>${t(x)}</span></li>`).join('');
+  $('hint').textContent = t(HINT);
+}
 function rowsCols() {
   const r = {}, c = {}; pos.forEach((x, p) => { if (x) { (r[x.i] ||= []).push(p); (c[x.j] ||= []).push(p); } });
   const bad = new Set(); [...Object.values(r), ...Object.values(c)].forEach(a => { if (a.length > 1) a.forEach(p => bad.add(p)); });
   return bad;
 }
+// e.g. 'in the kitchen' (a whole phrase, so Spanish can add its own article)
+const inRoom = r => 'in the ' + CASE.rooms[r].name.toLowerCase();
+function wonText() {
+  const k = pos.findIndex((c, p) => p !== V && c.r === pos[V].r);
+  return t('Case solved in <b>{time}</b>. It was <b>{who}</b>, alone with Victor {where}. Now see how a computer does it in milliseconds ↓',
+    { time: solvedIn, who: CASE.people[k].name, where: t(inRoom(pos[V].r)) });
+}
 function renderPlay() {
   const clash = rowsCols();
   drawBoard($('playBoard'), { pos, tap: !done, clash: p => clash.has(p), killer: done, anim: p => p === last });
   last = -1;
-  $('chips').innerHTML = CASE.people.map((q, p) => `<button class="chip ${p === V ? 'vic' : ''} ${pos[p] ? 'placed' : ''}" data-p="${p}" aria-pressed="${p === sel}"><i>${ini(p)}</i>${q.name}${p === V ? ' (victim)' : ''}</button>`).join('');
+  $('chips').innerHTML = CASE.people.map((q, p) => `<button class="chip ${p === V ? 'vic' : ''} ${pos[p] ? 'placed' : ''}" data-p="${p}" aria-pressed="${p === sel}"><i translate="no">${ini(p)}</i><span translate="no">${q.name}</span>${p === V ? ' ' + t('(victim)') : ''}</button>`).join('');
   const all = pos.every(Boolean);
   const mark = (id, v) => { const e = $(id); e.className = 'st' + (v === true ? ' ok' : v === false ? ' bad' : ''); e.textContent = v === true ? '✓' : v === false ? '✕' : ''; };
   CASE.clues.forEach((_, k) => mark('cs' + k, Core.status(W, W.clues[k], pos)));
@@ -379,12 +396,11 @@ function renderPlay() {
   mark('hs1', true); mark('hs2', true);
   mark('hs3', all ? Core.victimOk(W, pos) : null);
   if (all && !done && !clash.size && Core.verify(W, pos)) {
-    done = true; clearInterval(tick);
-    const k = pos.findIndex((c, p) => p !== V && c.r === pos[V].r);
+    done = true; clearInterval(tick); solvedIn = $('timer').textContent;
     $('won').hidden = false; $('won').className = 'won';
-    $('won').innerHTML = `Case solved in <b>${$('timer').textContent}</b>. It was <b>${CASE.people[k].name}</b>, alone with Victor in the ${CASE.rooms[pos[V].r].name.toLowerCase()}. Now see how a computer does it in milliseconds ↓`;
     renderPlay();
   }
+  if (done) $('won').innerHTML = wonText();
 }
 $('chips').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { sel = +b.dataset.p; renderPlay(); } };
 $('playBoard').onclick = e => {
@@ -393,97 +409,119 @@ $('playBoard').onclick = e => {
   const c = W.cells[+el.dataset.k];
   const here = pos.findIndex(x => x === c);
   if (here >= 0) { pos[here] = null; sel = here; renderPlay(); return; }
-  if (!W.occ(c)) { $('hint').textContent = 'Nobody can stand there: that square is furniture.'; return; }
+  if (!W.occ(c)) { $('hint').textContent = t('Nobody can stand there: that square is furniture.'); return; }
   if (!t0) { t0 = Date.now(); tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $('timer').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 500); }
   pos[sel] = c; last = sel;
   const nxt = pos.findIndex(x => !x); if (nxt >= 0) sel = nxt;
-  $('hint').textContent = 'Pick a person, then tap a square to place them. Tap again to remove.';
+  $('hint').textContent = t(HINT);
   renderPlay();
 };
 $('reset').onclick = () => { pos = Array(N).fill(null); sel = 0; done = false; t0 = null; clearInterval(tick); $('timer').textContent = '0:00'; $('won').hidden = true; renderPlay(); };
 $('giveup').onclick = () => { $('think').scrollIntoView(); };
-renderPlay();
 
 // ---------- Act 2: how a computer thinks ----------
 const free = W.cells.filter(W.occ);
-const cn = c => `r${c.i + 1}c${c.j + 1}`;
+const cn = c => t('r{i}c{j}', { i: c.i + 1, j: c.j + 1 });
 const mathOf = (p, S) => S.filter(W.occ).map(c => `x[${CASE.people[p].name}, ${cn(c)}]`).join(' + ') + ' = 1';
-const STEPS = [
-  { title: 'Start: anyone could be almost anywhere', plain: `Each suspect could stand on any of the ${free.length} free squares. The computer gives each person a yes/no switch for every square: x = 1 means “this person stands here”.`,
-    math: `x[person, square] ∈ {0, 1}\nfor every person: Σ over squares x[person, square] = 1`, focus: -1 },
-  ...CASE.clues.map((c, k) => { const w = W.clues[k];
-    return { title: `Clue ${k + 1}: ${c.src}`, plain: `Only ${w.S.filter(W.occ).length} square${w.S.filter(W.occ).length === 1 ? '' : 's'} fit, so every other switch for ${c.p} is turned off.`,
-      math: mathOf(w.P, w.S), focus: w.P, clue: k }; }),
-  { title: 'Add the house rules and search', plain: 'One person per row and per column, and the victim shares a room with exactly one person. The solver combines all the rules and searches what’s left. Only one arrangement survives.',
-    math: `for every row:     Σ x[·, square in row] = 1\nfor every column:  Σ x[·, square in column] = 1\nVictor's room holds exactly one other person`, focus: -2 }
-];
+function steps() {
+  return [
+    { title: t('Start: anyone could be almost anywhere'), plain: t('Each suspect could stand on any of the {n} free squares. The computer gives each person a yes/no switch for every square: x = 1 means “this person stands here”.', { n: free.length }),
+      math: t('x[person, square] ∈ {0, 1}\nfor every person: Σ over squares x[person, square] = 1'), focus: -1 },
+    ...CASE.clues.map((c, k) => { const w = W.clues[k], m = w.S.filter(W.occ).length;
+      return { title: t('Clue {k}: {text}', { k: k + 1, text: t(c.src) }),
+        plain: t(m === 1 ? 'Only 1 square fits, so every other switch for {p} is turned off.' : 'Only {m} squares fit, so every other switch for {p} is turned off.', { m, p: c.p }),
+        math: mathOf(w.P, w.S), focus: w.P, clue: k }; }),
+    { title: t('Add the house rules and search'), plain: t('One person per row and per column, and the victim shares a room with exactly one person. The solver combines all the rules and searches what’s left. Only one arrangement survives.'),
+      math: t("for every row:     Σ x[·, square in row] = 1\nfor every column:  Σ x[·, square in column] = 1\nVictor's room holds exactly one other person"), focus: -2 }
+  ];
+}
 let step = 0, animSolve = false;
+const NSTEPS = CASE.clues.length + 2;
 const domain = (p, upto) => free.filter(c => W.clues.every((w, k) => k >= upto || w.P !== p || w.S.includes(c)));
-function fmtBig(x) { if (x < 1e6) return Math.round(x).toLocaleString('en'); const e = Math.floor(Math.log10(x)); return `${(x / 10 ** e).toFixed(1)} × 10<sup>${e}</sup>`; }
+function fmtBig(x) { if (x < 1e6) return I18n.num(Math.round(x)); const e = Math.floor(Math.log10(x)); return `${I18n.num(x / 10 ** e, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} × 10<sup>${e}</sup>`; }
 function renderThink() {
-  const s = STEPS[step], upto = s.clue != null ? s.clue + 1 : step === 0 ? 0 : CASE.clues.length;
+  const s = steps()[step], upto = s.clue != null ? s.clue + 1 : step === 0 ? 0 : CASE.clues.length;
   const doms = CASE.people.map((_, p) => domain(p, upto));
-  const solved = s.focus === -2;
-  const fp = s.focus;
+  const solved = s.focus === -2, fp = s.focus;
   drawBoard($('thinkBoard'), {
     pos: solved ? SOL : [], killer: solved, anim: () => animSolve,
     dim: c => fp >= 0 ? !doms[fp].includes(c) : false,
     cand: c => fp >= 0 && doms[fp].includes(c)
   });
-  $('stepNum').textContent = `Step ${step + 1} of ${STEPS.length}`;
+  $('stepNum').textContent = t('Step {i} of {n}', { i: step + 1, n: NSTEPS });
   $('stepTitle').textContent = s.title;
   $('stepPlain').textContent = s.plain;
   $('stepMath').textContent = s.math;
   $('bars').innerHTML = solved
-    ? CASE.people.map((q, p) => `<div class="barrow"><span>${q.name}</span><div><i style="width:${100 / free.length}%"></i></div><span>1</span></div>`).join('')
-    : CASE.people.map((q, p) => `<div class="barrow ${p === fp ? 'focus' : ''}"><span>${q.name}</span><div><i style="width:${doms[p].length / free.length * 100}%"></i></div><span>${doms[p].length}</span></div>`).join('');
+    ? CASE.people.map(q => `<div class="barrow"><span translate="no">${q.name}</span><div><i style="width:${100 / free.length}%"></i></div><span>1</span></div>`).join('')
+    : CASE.people.map((q, p) => `<div class="barrow ${p === fp ? 'focus' : ''}"><span translate="no">${q.name}</span><div><i style="width:${doms[p].length / free.length * 100}%"></i></div><span>${doms[p].length}</span></div>`).join('');
   const combos = solved ? 1 : doms.reduce((a, d) => a * d.length, 1);
-  $('combo').innerHTML = solved ? `Possible arrangements: <b>1</b>. It was <b>${CASE.people[killer].name}</b>.` : `Possible placements still open: <b>${fmtBig(combos)}</b>`;
+  $('combo').innerHTML = solved ? t('Possible arrangements: <b>1</b>. It was <b>{who}</b>.', { who: CASE.people[killer].name }) : t('Possible placements still open: <b>{n}</b>', { n: fmtBig(combos) });
   $('prev').disabled = step === 0;
-  $('next').textContent = step === STEPS.length - 2 ? 'Solve it' : step === STEPS.length - 1 ? 'Start again' : 'Next clue';
-  $('dots').innerHTML = STEPS.map((_, k) => `<i class="${k <= step ? 'on' : ''}"></i>`).join('');
+  $('next').textContent = step === NSTEPS - 2 ? t('Solve it') : step === NSTEPS - 1 ? t('Start again') : t('Next clue');
+  $('dots').innerHTML = Array.from({ length: NSTEPS }, (_, k) => `<i class="${k <= step ? 'on' : ''}"></i>`).join('');
 }
-$('next').onclick = () => { step = step === STEPS.length - 1 ? 0 : step + 1; animSolve = step === STEPS.length - 1; renderThink(); animSolve = false; };
+$('next').onclick = () => { step = step === NSTEPS - 1 ? 0 : step + 1; animSolve = step === NSTEPS - 1; renderThink(); animSolve = false; };
 $('prev').onclick = () => { if (step) { step--; renderThink(); } };
 $('showMath').onchange = e => $('stepMath').hidden = !e.target.checked;
-renderThink();
 
 // ---------- Act 3: scale ----------
 const lf = n => { let s = 0; for (let k = 2; k <= n; k++) s += Math.log10(k); return s; };
-const SOLVER = { 6: 'a few milliseconds', 10: 'about 0.1 s', 14: 'about 0.1 s', 20: 'under half a second', 25: 'under a second' };
+const SOLVER = { 6: 'A few milliseconds', 10: 'About 0.1 s', 14: 'About 0.1 s', 20: 'Under half a second', 25: 'Under a second' };
 function renderScale() {
   const n = +$('n').value, e = 2 * lf(n);
   $('nLab').textContent = `${n} × ${n}`;
-  $('ways').innerHTML = e < 6 ? Math.round(10 ** e).toLocaleString('en') : `${(10 ** (e - Math.floor(e))).toFixed(1)} × 10<sup>${Math.floor(e)}</sup>`;
+  $('ways').innerHTML = e < 6 ? I18n.num(Math.round(10 ** e)) : `${I18n.num(10 ** (e - Math.floor(e)), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} × 10<sup>${Math.floor(e)}</sup>`;
   const secs = 10 ** (e - 9), yrs = secs / 3.156e7;
-  $('human').innerHTML = secs < 1 ? 'Less than a second' : secs < 3600 ? `${Math.max(1, Math.round(secs / 60))} minute${secs > 90 ? 's' : ''}` : yrs < 1 ? `${Math.ceil(secs / 86400)} days` : yrs < 1e3 ? `${Math.round(yrs)} years` : yrs > 1.38e10 ? `${fmtBig(yrs / 1.38e10)} × the age of the universe` : `${fmtBig(yrs)} years`;
+  const mins = Math.max(1, Math.round(secs / 60));
+  $('human').innerHTML = secs < 1 ? t('Less than a second')
+    : secs < 3600 ? t(mins === 1 ? '1 minute' : '{n} minutes', { n: mins })
+    : yrs < 1 ? t('{n} days', { n: Math.ceil(secs / 86400) })
+    : yrs < 1e3 ? t('{n} years', { n: Math.round(yrs) })
+    : yrs > 1.38e10 ? t('{n} × the age of the universe', { n: fmtBig(yrs / 1.38e10) })
+    : t('{n} years', { n: fmtBig(yrs) });
   const k = Object.keys(SOLVER).map(Number).reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a);
-  $('solver').textContent = n <= 8 ? 'A few milliseconds' : SOLVER[k].replace(/^./, c => c.toUpperCase());
+  $('solver').textContent = t(n <= 8 ? 'A few milliseconds' : SOLVER[k]);
 }
-$('n').oninput = renderScale; renderScale();
+$('n').oninput = renderScale;
 
 // ---------- Act 4: roster ----------
-$('map').innerHTML = [['Suspects', 'Employees'], ['Squares of the house', 'Shifts in the week'], ['One per row and column', 'Every shift covered, one shift a day each'], ['Clues', 'Requests and labour rules'], ['Who did it?', 'Who works when?']]
-  .map(([a, b]) => `<div><s>${a}</s><b>${b}</b></div>`).join('');
+const MAP = [['Suspects', 'Employees'], ['Squares of the house', 'Shifts in the week'], ['One per row and column', 'Every shift covered, one shift a day each'], ['Clues', 'Requests and labour rules'], ['Who did it?', 'Who works when?']];
 const RS = { staff: ['Alex', 'Bea', 'Carlos', 'Dana', 'Eli', 'Fatima'], days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], demand: { M: 2, A: 2, N: 1 } };
-let reqs = [[0, 5], [1, 0], [2, 6], [3, 2], [4, 4], [5, 6]], roster = null;
+const SHIFT = { M: 'Morning', A: 'Afternoon', N: 'Night' };
+const letter = s => t(SHIFT[s]).charAt(0);
+let reqs = [[0, 5], [1, 0], [2, 6], [3, 2], [4, 4], [5, 6]], roster = null, lastRes = null;
 const isReq = (e, d) => reqs.some(([a, b]) => a === e && b === d);
 function renderRoster() {
+  $('map').innerHTML = MAP.map(([a, b]) => `<div><s>${t(a)}</s><b>${t(b)}</b></div>`).join('');
   const g = $('rgrid'); g.style.gridTemplateColumns = `minmax(52px,76px) repeat(${RS.days.length},minmax(0,1fr))`;
-  g.innerHTML = '<span></span>' + RS.days.map(d => `<span class="h">${d}</span>`).join('') +
-    RS.staff.map((s, e) => `<span class="nm">${s}</span>` + RS.days.map((d, k) => {
+  g.innerHTML = '<span></span>' + RS.days.map(d => `<span class="h">${t(d)}</span>`).join('') +
+    RS.staff.map((s, e) => `<span class="nm" translate="no">${s}</span>` + RS.days.map((d, k) => {
       const sh = roster ? roster[e][k] : null, r = isReq(e, k);
-      return `<button class="rc ${sh || ''} ${r ? 'req' : ''} ${r && roster ? (sh ? 'broken' : 'kept') : ''}" data-e="${e}" data-d="${k}" aria-label="${s}, ${d}${sh ? ', shift ' + sh : ''}${r ? ', day off requested' : ''}">${sh || ''}</button>`;
+      const lab = `${s}, ${t(d)}` + (sh ? ', ' + t(SHIFT[sh]) : '') + (r ? ', ' + t('day off requested') : '');
+      return `<button class="rc ${sh || ''} ${r ? 'req' : ''} ${r && roster ? (sh ? 'broken' : 'kept') : ''}" data-e="${e}" data-d="${k}" data-off="${t('off?')}" aria-label="${lab}">${sh ? letter(sh) : ''}</button>`;
     }).join('')).join('');
+  renderRes();
 }
+function renderRes() {
+  const out = $('rres');
+  if (!lastRes) { out.hidden = true; return; }
+  out.hidden = false; out.className = 'rres' + (lastRes.bad ? ' bad' : '');
+  const R = lastRes;
+  out.innerHTML = R.busy ? t('Solving…')
+    : R.error ? t(R.error)
+    : R.infeasible ? t('<b>No roster can satisfy these rules.</b> The model proves it in {ms} ms.', { ms: R.ms }) + (R.cap ? ' ' + t('With 5 working days each, 6 people cover 30 shifts, but the week needs 35. Untick that rule, or hire someone.') : '')
+    : t('<b>{ok} of {all} day-off requests granted</b>, every shift covered and every rule respected. Solved in {ms} ms, out of about 10<sup>25</sup> possible rosters.', { ok: R.all - R.broken, all: R.all, ms: R.ms }) + (R.broken ? ' ' + t('The model also proves that granting more is impossible: look at the red squares.') : '');
+}
+const resetRes = () => { roster = null; lastRes = null; renderRoster(); };
 $('rgrid').onclick = e => {
   const b = e.target.closest('[data-e]'); if (!b) return;
   const a = +b.dataset.e, d = +b.dataset.d;
   reqs = isReq(a, d) ? reqs.filter(([x, y]) => !(x === a && y === d)) : [...reqs, [a, d]];
-  roster = null; $('rres').hidden = true; renderRoster();
+  resetRes();
 };
-$('rclear').onclick = () => { reqs = []; roster = null; $('rres').hidden = true; renderRoster(); };
-['rNM', 'rMN', 'rMD'].forEach(id => $(id).onchange = () => { roster = null; $('rres').hidden = true; renderRoster(); });
+$('rclear').onclick = () => { reqs = []; resetRes(); };
+['rNM', 'rMN', 'rMD'].forEach(id => $(id).onchange = resetRes);
 let highsP = null;
 const CDN = 'https://cdn.jsdelivr.net/npm/highs@1.16.0/build/';
 const loadHighs = () => highsP ||= new Promise((ok, ko) => {
@@ -492,34 +530,27 @@ const loadHighs = () => highsP ||= new Promise((ok, ko) => {
   sc.onerror = () => { highsP = null; ko(new Error('The solver could not be downloaded (is the network blocking cdn.jsdelivr.net?).')); };
   document.body.appendChild(sc);
 });
-new IntersectionObserver((es, ob) => { if (es.some(x => x.isIntersecting)) { loadHighs().catch(() => {}); ob.disconnect(); } }, { rootMargin: '400px' }).observe($('roster'));
+if ('IntersectionObserver' in window) new IntersectionObserver((es, ob) => { if (es.some(x => x.isIntersecting)) { loadHighs().catch(() => {}); ob.disconnect(); } }, { rootMargin: '400px' }).observe($('roster'));
 $('rgo').onclick = async () => {
-  const out = $('rres'); out.hidden = false; out.className = 'rres'; out.textContent = 'Solving…'; $('rgo').disabled = true;
+  lastRes = { busy: true }; renderRes(); $('rgo').disabled = true;
   try {
     const h = await loadHighs();
     const R = { ...RS, requests: reqs, rules: { noNightMorning: $('rNM').checked, maxNights: $('rMN').checked ? 2 : 0, maxDays: $('rMD').checked ? 5 : 0 } };
-    const t = performance.now(), r = h.solve(Roster.buildLP(R)), ms = performance.now() - t;
-    if (r.Status !== 'Optimal') {
-      roster = null; out.className = 'rres bad';
-      out.innerHTML = `<b>No roster can satisfy these rules.</b> The model proves it in ${Math.round(ms)} ms.` + ($('rMD').checked ? ' With 5 working days each, 6 people cover 30 shifts, but the week needs 35. Untick that rule, or hire someone.' : '');
-    } else {
-      roster = Roster.parse(R, r);
-      const broken = Math.round(r.ObjectiveValue);
-      out.innerHTML = `<b>${reqs.length - broken} of ${reqs.length} day-off requests granted</b>, every shift covered and every rule respected. Solved in ${Math.round(ms)} ms, out of about 10<sup>25</sup> possible rosters.` +
-        (broken ? ` The model also proves that granting more is impossible: look at the red squares.` : '');
-    }
-  } catch (e) { out.className = 'rres bad'; out.textContent = e.message || String(e); }
+    const t1 = performance.now(), r = h.solve(Roster.buildLP(R)), ms = Math.round(performance.now() - t1);
+    if (r.Status !== 'Optimal') { roster = null; lastRes = { infeasible: true, bad: true, ms, cap: $('rMD').checked }; }
+    else { roster = Roster.parse(R, r); lastRes = { ms, all: reqs.length, broken: Math.round(r.ObjectiveValue) }; }
+  } catch (e) { lastRes = { error: e.message || String(e), bad: true }; }
   $('rgo').disabled = false; renderRoster();
 };
-renderRoster();
 
 // ---------- presenting and sharing ----------
 const secs = () => [...document.querySelectorAll('section')];
+const setPresentLabel = () => { $('present').textContent = t(document.documentElement.classList.contains('present') ? 'Exit' : 'Present'); };
 $('present').onclick = async () => {
   const on = document.documentElement.classList.toggle('present');
-  $('present').textContent = on ? 'Exit' : 'Present';
+  setPresentLabel();
   try { if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen(); else if (!on && document.fullscreenElement) await document.exitFullscreen(); } catch (e) {}
-  setTimeout(() => { drawBoard($('playBoard')); renderPlay(); renderThink(); }, 300);
+  setTimeout(renderAll, 300);
 };
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.documentElement.classList.contains('present')) $('present').click(); });
 addEventListener('keydown', e => {
@@ -531,11 +562,16 @@ addEventListener('keydown', e => {
   list[i].scrollIntoView(); e.preventDefault();
 });
 $('share').onclick = async () => {
-  const data = { title: document.title, text: 'Six suspects, five clues. Can you beat the algorithm?', url: location.href.split('#')[0] };
+  const u = new URL(location.href); u.hash = ''; u.searchParams.set('lang', I18n.lang);
+  const data = { title: document.title, text: t('Six suspects, five clues. Can you beat the algorithm?'), url: u.toString() };
   try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { return; }
-  try { await navigator.clipboard.writeText(data.url); $('share').textContent = 'Link copied'; } catch (e) { $('share').textContent = data.url; }
+  try { await navigator.clipboard.writeText(data.url); $('share').textContent = t('Link copied'); } catch (e) { $('share').textContent = data.url; }
 };
+document.querySelectorAll('a[href="lab.html"]').forEach(a => a.addEventListener('click', () => { a.href = 'lab.html?lang=' + I18n.lang; }));
+function renderAll() { renderStatic1(); renderPlay(); renderThink(); renderScale(); renderRoster(); setPresentLabel(); }
+document.addEventListener('langchange', renderAll);
 addEventListener('resize', () => { renderPlay(); renderThink(); });
+renderAll();
 }
 </script>
 </body>
