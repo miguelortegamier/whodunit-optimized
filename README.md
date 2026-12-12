@@ -1,6 +1,6 @@
-# Whodunit, optimized
+# Whodunit, Optimized
 
-**A murder mystery solved by optimization**: a playful introduction to Operations Research for a first class, or for professionals who have never heard of it.
+**Every clue is a constraint.** Solve murder mysteries with Operations Research: a playful introduction to Operations Research for a first class, or for professionals who have never heard of it.
 
 **Live:** https://miguelortegamier.github.io/murdoku-solver/
 

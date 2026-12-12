@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Whodunit? A murder mystery solved by optimization</title>
+<title>Whodunit, Optimized · Every clue is a constraint</title>
 <meta name="description" content="A murder, six suspects and five clues. Try to solve it yourself, then watch an optimization model crack it in milliseconds, and see how the very same idea builds a staff roster.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Whodunit? A murder mystery solved by optimization">
-<meta property="og:description" content="Six suspects, five clues. Can you beat the algorithm? A playful introduction to Operations Research.">
+<meta property="og:title" content="Whodunit, Optimized · Every clue is a constraint">
+<meta property="og:description" content="Solve murder mysteries with Operations Research. Six suspects, five clues: can you beat the algorithm?">
 <meta property="og:image" content="https://miguelortegamier.github.io/murdoku-solver/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -52,7 +52,7 @@ html.present section>.wrap{width:100%}
 @media(max-width:760px){.bar nav{display:none}}
 </style>
 <header class="bar"><div class="wrap">
-  <b>Whodunit, optimized</b>
+  <b>Whodunit, Optimized</b>
   <nav aria-label="Sections"><a href="#case">The case</a><a href="#think">How a computer thinks</a><a href="#scale">Why not by hand?</a><a href="#roster">At work</a><a href="lab.html">Under the hood</a></nav>
   <button id="present" title="Full screen, larger text; arrow keys move between sections">Present</button>
 </div></header>
@@ -61,7 +61,10 @@ html.present section>.wrap{width:100%}
 .case{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-areas:'intro play' 'info play';gap:0 40px;align-items:start}
 .case .intro{grid-area:intro}.case .info{grid-area:info}.case .play{grid-area:play}
 @media(max-width:900px){.case{grid-template-columns:minmax(0,1fr);grid-template-areas:'intro' 'play' 'info';gap:20px}}
-.case h1{font-size:clamp(40px,6.4vw,76px);margin:6px 0 18px}
+.case h1{font-size:clamp(44px,7vw,84px);margin:0}
+.tagline{font-family:"Special Elite",Georgia,serif;font-size:clamp(24px,3.2vw,36px);color:var(--red);margin:10px 0 8px;line-height:1.15}
+.sub{font-size:clamp(18px,2vw,22px);font-weight:500;margin:0 0 28px}
+.casehead{font-family:"Special Elite",Georgia,serif;font-size:clamp(26px,3vw,34px);margin:0 0 10px;line-height:1.1}
 .rules{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:18px 0}
 .rules h3{font-family:inherit;font-weight:600;font-size:16px;margin-bottom:8px}
 .rules ul,.clues{margin:0;padding:0;list-style:none}
@@ -103,8 +106,11 @@ html.present section>.wrap{width:100%}
 </style>
 <section id="case"><div class="wrap case">
   <div class="intro">
+    <h1>Whodunit, Optimized</h1>
+    <p class="tagline">Every clue is a constraint.</p>
+    <p class="sub">Solve murder mysteries with Operations Research.</p>
     <div class="kicker">Case file #001 · Villa Ortega</div>
-    <h1>A murder. Six suspects. Five clues.</h1>
+    <h2 class="casehead">A murder. Six suspects. Five clues.</h2>
     <p class="lead">Victor was found dead in his villa. Everyone was standing somewhere in the house at the time. Work out where, and you'll know who did it.</p>
   </div>
   <div class="info">
