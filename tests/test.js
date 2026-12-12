@@ -73,6 +73,11 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
   const strip = ({ src, ...c }) => c;
   for (const [s, e] of T) { const r = CP.parse(s, P); assert(r.clues.length === 1 && JSON.stringify(strip(r.clues[0])) === JSON.stringify(e), `rules: “${s}”`); }
   assert(CP.parse('The gardener saw Anna and Bruno whispering by the window.', P).clues.length === 0, 'rules: leave unclear sentences for the AI');
+  const k1 = CP.parse('Victor, the victim. He was alone with the murderer.', P);
+  assert(k1.clues.length === 0 && k1.unparsed.length === 0 && k1.known.length === 2, 'rules: sentences that restate the murder rule are recognised, not errors');
+  assert(JSON.stringify(CP.parse('La víctima estaba en el bedroom.', P).clues.map(strip)) === JSON.stringify([{ t: 'room', p: 'Victor', room: 'Bedroom' }]), 'rules: “the victim” names the victim');
+  assert(CP.parse('Anna estaba solo con el asesino.', P).unparsed.length === 1, 'rules: other sentences about the murderer are left unparsed, never guessed');
+  assert(JSON.stringify(CP.parse('Anna was in the kitchen. She was on a chair.', P).clues.map(strip)) === JSON.stringify([{ t: 'room', p: 'Anna', room: 'Kitchen' }, { t: 'on', p: 'Anna', obj: 'Chair' }]), 'rules: a sentence with no one named continues the previous one on the line');
   const all = CP.parse(P.clues.map(c => c.src).join('\n'), P);
   assert(all.unparsed.length === 0 && Core.solveCP(Core.prepare({ ...P, clues: all.clues }), 2).sols.length === 1, 'rules: the example case parses into a unique solution');
 }

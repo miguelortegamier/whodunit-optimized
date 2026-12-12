@@ -614,12 +614,12 @@ ${text}`;
 $('interpret').onclick = async () => {
   const text = $('clueText').value.trim(); if (!text) return;
   const btn = $('interpret'), msg = $('intMsg');
-  let clues = [], un = [], viaAI = 0, note = '';
+  let clues = [], un = [], known = [], viaAI = 0, note = '';
   btn.disabled = true;
   try {
     let rest = text;
     if (AI.prov === 'rules' || AI.hybrid) {
-      const r = ClueParser.parse(text, P); clues = r.clues; un = r.unparsed; rest = un.join('\n');
+      const r = ClueParser.parse(text, P); clues = r.clues; un = r.unparsed; known = r.known; rest = un.join('\n');
     }
     if (AI.prov !== 'rules' && rest.trim()) {
       msg.textContent = t('Asking the AI…');
@@ -634,7 +634,8 @@ $('interpret').onclick = async () => {
       }
     }
     P.clues = clues; P.clueText = text; result = null; save(); renderAll();
-    msg.textContent = (viaAI ? t('{n} constraints ({k} from the AI).', { n: clues.length, k: viaAI }) : t('{n} constraints.', { n: clues.length })) + ' ' + (un.length ? t('Not understood: {list}', { list: un.join(' · ') }) : t('Review them, then go to Solve.')) + note;
+    msg.textContent = (viaAI ? t('{n} constraints ({k} from the AI).', { n: clues.length, k: viaAI }) : t('{n} constraints.', { n: clues.length })) + ' ' +
+      (known.length ? t(known.length === 1 ? '1 sentence only restates the house rules (already included).' : '{k} sentences only restate the house rules (already included).', { k: known.length }) + ' ' : '') + (un.length ? t('Not understood: {list}', { list: un.join(' · ') }) : t('Review them, then go to Solve.')) + note;
   } finally { btn.disabled = false; }
 };
 

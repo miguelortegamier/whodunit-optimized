@@ -42,7 +42,9 @@ const ClueParser = (() => {
       const full = norm(p.name), first = full.split(' ')[0];
       const strict = w => w.length <= 2 || COMMON.has(w);
       // strict keys are matched case-sensitively against the sentence as written
-      return { k, keys: [full, first].filter(w => !strict(w)), cased: [normCase(p.name), normCase(p.name).split(' ')[0]].filter(w => strict(w.toLowerCase())) };
+      const keys = [full, first].filter(w => !strict(w));
+      if (k === P.victim) keys.push('la victima', 'the victim', 'victima', 'victim'); // “the victim” names the victim
+      return { k, keys, cased: [normCase(p.name), normCase(p.name).split(' ')[0]].filter(w => strict(w.toLowerCase())) };
     });
     const rooms = P.rooms.map((r, k) => {
       const n = norm(r.name), keys = [n];
@@ -105,6 +107,7 @@ const ClueParser = (() => {
   function sentence(raw, P, L) {
     const s = norm(raw), out = [];
     const ppl = find(s, L.people, normCase(raw)), rms = find(s, L.rooms), obs = find(s, L.objs);
+    if (MURDERER.test(s)) return null; // “X was alone with the murderer”, etc.: leave it to a person or an AI
     const name = k => P.people[k].name, neg = has(s, NEG);
     const src = raw.trim();
     // --- rooms holding a number of people
@@ -174,15 +177,32 @@ const ClueParser = (() => {
     return out.length ? out : null;
   }
 
+  // sentences that only restate the general rule (“V, the victim.”, “the victim was alone with the murderer”)
+  const MURDERER = /\b(asesin[oa]|murderer|killer)\b/;
+  function restatesRule(s, who, P) {
+    if (who.length > 1 || (who.length === 1 && who[0] !== P.victim)) return false;
+    if (MURDERER.test(s)) return /\b(sol[oa]|a solas|alone)\b/.test(s) && /\b(con|with)\b/.test(s);
+    // only the victim's name and the word “victim”
+    let rest = ' ' + s + ' ';
+    for (const w of [norm(P.people[P.victim].name), 'la victima', 'the victim', 'victima', 'victim']) rest = rest.replace(' ' + w + ' ', ' ');
+    return who.length === 1 && /victim/.test(s) && /^\s*(?:(?:was|is|era|es|fue)\s+)?(?:la\s+|the\s+|el\s+)?(?:victima|victim)?\s*$/.test(rest);
+  }
   function parse(text, P) {
-    const L = lookups(P), clues = [], unparsed = [];
-    const parts = String(text).split(/\n|(?<=[.;!?])\s+/).map(x => x.trim()).filter(x => x && /[a-zA-Z]/.test(x));
-    for (const raw of parts) {
-      let r = null;
-      try { r = sentence(raw, P, L); } catch (e) { r = null; }
-      if (r && r.length) clues.push(...r); else unparsed.push(raw);
+    const L = lookups(P), clues = [], unparsed = [], known = [];
+    for (const line of String(text).split('\n')) {
+      let subject = null; // a sentence with no one named continues the previous sentence on the same line
+      for (let raw of line.split(/(?<=[.;!?])\s+/).map(x => x.trim()).filter(x => x && /[a-zA-Z]/.test(x))) {
+        const s = norm(raw), ppl = find(s, L.people, normCase(raw));
+        if (!ppl.length && subject != null) raw = P.people[subject].name + ' ' + raw.replace(/^[*\-•\s]+/, '');
+        const who = ppl.length ? ppl : subject != null ? [subject] : [];
+        if (restatesRule(s, who, P)) { known.push(raw); if (ppl.length === 1) subject = ppl[0]; continue; }
+        let r = null;
+        try { r = sentence(raw, P, L); } catch (e) { r = null; }
+        if (r && r.length) clues.push(...r); else unparsed.push(raw);
+        if (ppl.length === 1) subject = ppl[0];
+      }
     }
-    return { clues, unparsed };
+    return { clues, unparsed, known };
   }
   return { parse };
 })();
