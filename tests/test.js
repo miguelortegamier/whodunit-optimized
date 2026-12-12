@@ -58,6 +58,15 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
     T({ t: 'objCount', obj: ot.name, count: k, ...(rel === 'beside' ? { rel } : {}) }, 'Optimal');
     T({ t: 'objCount', obj: ot.name, count: k + 1, ...(rel === 'beside' ? { rel } : {}) }, 'Infeasible');
   }
+  // “the only suspect beside X”: the victim does not count
+  for (const ot of P.objectTypes) for (const t of ['on', 'beside']) {
+    const S = Core.prepare({ ...P, clues: [{ t, p: 'Anna', obj: ot.name }] }).clues[0].S, inS = sol.map(c => S.some(d => d.i === c.i && d.j === c.j));
+    const who = inS.map((x, p) => x ? p : -1).filter(p => p >= 0 && p !== P.victim);
+    if (who.length !== 1 || !inS[P.victim]) continue;
+    const name = P.people[who[0]].name;
+    T({ t, p: name, obj: ot.name, only: true }, 'Infeasible');
+    T({ t, p: name, obj: ot.name, only: true, suspects: true }, 'Optimal');
+  }
   const emptyRoom = P.rooms.findIndex((r, i) => W.cells.some(d => d.r === i && W.occ(d)) && !sol.some(c => c.r === i));
   T({ t: 'noEmpty' }, emptyRoom < 0 ? 'Optimal' : 'Infeasible');
   for (const [i, r] of P.rooms.entries()) T({ t: 'roomCount', room: r.name, count: 0, neg: true }, sol.some(c => c.r === i) ? 'Optimal' : 'Infeasible');
@@ -98,11 +107,14 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
     ['Nadie estaba junto a una planta.', { t: 'objCount', obj: 'Plant', count: 0, rel: 'beside' }],
     ['No había ninguna habitación vacía.', { t: 'noEmpty' }],
     ['Every room had at least one person.', { t: 'noEmpty' }],
+    ['No había ninguna zona vacía.', { t: 'noEmpty' }],
+    ['Diego era el único sospechoso sobre una cama.', { t: 'on', p: 'Diego', obj: 'Bed', only: true, suspects: true }],
     ['The kitchen was not empty.', { t: 'roomCount', room: 'Kitchen', count: 0, neg: true }]
   ];
   const strip = ({ src, ...c }) => c;
   for (const [s, e] of T) { const r = CP.parse(s, P); assert(r.clues.length === 1 && JSON.stringify(strip(r.clues[0])) === JSON.stringify(e), `rules: “${s}”`); }
   assert(CP.parse('The gardener saw Anna and Bruno whispering by the window.', P).clues.length === 0, 'rules: leave unclear sentences for the AI');
+  assert(CP.parse('La víctima no es uno de los sospechosos.', P).known.length === 1, 'rules: “the victim is not a suspect” restates the rules');
   const k1 = CP.parse('Victor, the victim. He was alone with the murderer.', P);
   assert(k1.clues.length === 0 && k1.unparsed.length === 0 && k1.known.length === 2, 'rules: sentences that restate the murder rule are recognised, not errors');
   assert(JSON.stringify(CP.parse('La víctima estaba en el bedroom.', P).clues.map(strip)) === JSON.stringify([{ t: 'room', p: 'Victor', room: 'Bedroom' }]), 'rules: “the victim” names the victim');
@@ -122,7 +134,7 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
     { t: 'aloneWith', p: 'Diego', q: 'Victor' }, { t: 'roomCount', room: 'Kitchen', count: 1 }, { t: 'rowLess', p: 'Anna', q: 'Elena' }, { t: 'colDiff', p: 'Clara', q: 'Anna', d: 1 },
     { t: 'company', p: 'Diego', count: 1, suspects: false }, { t: 'on', p: 'Anna', obj: ['Rug', 'Chair'] }, { t: 'row', p: 'Anna', k: 1, only: true }, { t: 'room', p: 'Clara', room: ['Kitchen', 'Bathroom'], neg: true },
     { t: 'rowWith', p: 'Elena', obj: 'Plant' }, { t: 'colWith', p: 'Clara', obj: ['Table', 'Bed'] }, { t: 'corner', p: 'Clara' }, { t: 'corner', p: 'Anna', of: 'house' }, { t: 'edge', p: 'Bruno' }, { t: 'edge', p: 'Elena', of: 'house', neg: true },
-    { t: 'objCount', obj: 'Chair', count: 1 }, { t: 'objCount', obj: ['Plant', 'Table'], count: 2, rel: 'beside' }, { t: 'noEmpty' }, { t: 'roomCount', room: 'Garden', count: 0, neg: true }];
+    { t: 'objCount', obj: 'Chair', count: 1 }, { t: 'objCount', obj: ['Plant', 'Table'], count: 2, rel: 'beside' }, { t: 'noEmpty' }, { t: 'roomCount', room: 'Garden', count: 0, neg: true }, { t: 'beside', p: 'Bruno', obj: 'Table', only: true, suspects: true }];
   const m = Latex.build(Core.prepare({ ...P, clues: all }), { describe: Core.describe });
   const clues = m.sections.find(s => s.title === 'Clues').items;
   assert(clues.length === all.length && clues.every(it => it.math), 'latex: every clue type gets a formula');

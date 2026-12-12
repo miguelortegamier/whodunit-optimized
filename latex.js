@@ -53,7 +53,7 @@ const Latex = (() => {
         else def = c.of === 'house' ? `\\{c\\in\\mathcal{C}: i_c\\in\\{1,n\\}\\ \\text{${esc(t('or'))}}\\ j_c\\in\\{1,n\\}\\}` : `\\{c\\in\\mathcal{C}: \\text{${esc(t('at least one side against a wall'))}}\\}`;
         lines.push(`${S}=${def}`);
         lines.push(`\\sum_{c\\in ${S}} ${x(p)}=${neg ? 0 : 1}`);
-        if (c.only && !neg) lines.push(`\\sum_{q\\ne ${nm(p)}}\\ \\sum_{c\\in ${S}} x_{q,c}=0`);
+        if (c.only && !neg) lines.push(`\\sum_{${c.suspects ? `q\\notin\\{${nm(p)},v\\}` : `q\\ne ${nm(p)}`}}\\ \\sum_{c\\in ${S}} x_{q,c}=0`);
         sets.push({ K, cells: c.S.filter(W.occ) });
       } else if (c.t === 'sameRoom') {
         lines.push(neg ? `${y(p)}+${y(q)}\\le 1\\qquad \\forall r\\in\\mathcal{R}` : `${y(p)}=${y(q)}\\qquad \\forall r\\in\\mathcal{R}`);

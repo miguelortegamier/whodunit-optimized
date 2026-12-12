@@ -86,7 +86,8 @@ const Core = (() => {
         if (!vs.length) { if (!c.neg) add(tag, '0 ' + X(c.P, free[0]), '= 1'); continue; }
         add(tag, sum(vs), c.neg ? '= 0' : '= 1');
         // only: true → nobody else is in that set of squares (“the only person sitting on a chair”)
-        if (c.only && !c.neg) { const ws = [...Array(N).keys()].filter(q => q !== c.P).flatMap(q => c.S.filter(occ).map(d => X(q, d))); if (ws.length) add(`${tag}_only`, sum(ws), '= 0'); }
+        // with suspects: true the victim does not count (“the only suspect beside a shelf”)
+        if (c.only && !c.neg) { const ws = [...Array(N).keys()].filter(q => q !== c.P && !(c.suspects && q === V)).flatMap(q => c.S.filter(occ).map(d => X(q, d))); if (ws.length) add(`${tag}_only`, sum(ws), '= 0'); }
       } else if (c.t === 'sameRoom') {
         for (let r = 0; r < R; r++) {
           const a = inRoom(c.P, r), b = inRoom(c.Q, r); if (!a.length && !b.length) continue;
@@ -160,7 +161,7 @@ const Core = (() => {
     let ok;
     switch (c.t) {
       case 'room': case 'row': case 'col': case 'on': case 'beside': case 'rowWith': case 'colWith': case 'corner': case 'edge':
-        if (c.only && !c.neg) return c.S.includes(a) && pos.every((x, q) => q === c.P || !x || !c.S.includes(x));
+        if (c.only && !c.neg) return c.S.includes(a) && pos.every((x, q) => q === c.P || (c.suspects && q === W.V) || !x || !c.S.includes(x));
         ok = c.S.includes(a); break;
       case 'sameRoom': ok = a.r === b.r; break;
       case 'alone': ok = roomPeople(a.r) === 1; return ok;
@@ -214,7 +215,7 @@ const Core = (() => {
     // lists: “in the kitchen or the garden”, “in neither the kitchen nor the garden”
     const many = x => [].concat(x).length > 1;
     const listEn = (x, art) => [].concat(x).map(y => art + lc(y)).join(c.neg ? ' nor ' : ' or ');
-    const onlyEn = c.only && !c.neg ? ' (nobody else was)' : '';
+    const onlyEn = c.only && !c.neg ? (c.suspects ? ' (no other suspect was)' : ' (nobody else was)') : '';
     const n = (k, w) => `${k} ${w}${Math.abs(k) === 1 ? '' : 's'}`;
     switch (c.t) {
       case 'room': return many(c.room) ? `${c.p} was in ${c.neg ? 'neither ' : ''}${listEn(c.room, 'the ')}` : `${c.p} was ${no}in the ${lc(c.room)}${onlyEn}`;
@@ -244,7 +245,7 @@ const Core = (() => {
   function describeEs(c) {
     const no = c.neg ? 'no ' : '', lc = x => String(x ?? '').toLowerCase();
     const orEs = (x, f) => [].concat(x).map(f).join(c.neg ? ' ni ' : ' o ');
-    const onlyEs = c.only && !c.neg ? ' (y nadie más)' : '';
+    const onlyEs = c.only && !c.neg ? (c.suspects ? ' (y ningún otro sospechoso)' : ' (y nadie más)') : '';
     const n = (k, w, ws) => `${k} ${Math.abs(k) === 1 ? w : ws}`;
     switch (c.t) {
       case 'room': return `${c.p} ${no}estaba en la habitación ${orEs(c.room, x => x)}${onlyEs}`;

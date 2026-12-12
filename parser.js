@@ -125,7 +125,7 @@ const ClueParser = (() => {
     const src = raw.trim();
     // --- nobody named: counts of people
     const nobody = /\b(nobody|no one|noone|nadie|ninguna persona|ningun sospechoso|ninguno)\b/.test(s), empty = /\b(empty|vacia|vacio|vacias|vacios)\b/.test(s);
-    if (!ppl.length && !rms.length && !obs.length && /\b(rooms?|habitacion(?:es)?|cuartos?|salas?|estancias?)\b/.test(s)) {
+    if (!ppl.length && !rms.length && !obs.length && /\b(rooms?|areas?|zones?|habitacion(?:es)?|cuartos?|salas?|estancias?|zonas?)\b/.test(s)) {
       // “no room was empty”, “ninguna habitación estaba vacía”, “every room had at least one person”
       if (empty && (neg || /\b(ningun[oa]?|none)\b/.test(s))) return [{ t: 'noEmpty', src }];
       if (/\b(every|each|all|todas|cada)\b/.test(s) && /\b(someone|somebody|at least one|occupied|alguien|al menos una?|ocupad[oa]s?)\b/.test(s)) return [{ t: 'noEmpty', src }];
@@ -201,7 +201,9 @@ const ClueParser = (() => {
     const one = (list, names) => list.length > 1 ? list.map(k => names[k].name) : names[list[0]].name;
     // “the only person sitting on a chair”: nobody else is there
     const only = !neg && (/\b(only|la unica|el unico|unic[oa]|unicamente|nadie mas|no one else|nobody else)\b/.test(s) || /^(solo|solamente)\b/.test(s));
-    const mods = { ...(neg ? { neg: true } : {}), ...(only ? { only: true } : {}) };
+    // “the only suspect…”: the victim is not a suspect, so it may be there too
+    const onlySus = only && /\b(suspects?|sospechos[oa]s?)\b/.test(s);
+    const mods = { ...(neg ? { neg: true } : {}), ...(only ? { only: true } : {}), ...(onlySus ? { suspects: true } : {}) };
     // “in the same row / column as a plant”
     const sameRow = /\b(same row as|misma fila que)\b/.test(s), sameCol = /\b(same column as|misma columna que)\b/.test(s);
     if ((sameRow || sameCol) && obs.length && !(sameRow && sameCol))
@@ -217,10 +219,10 @@ const ClueParser = (() => {
       const o = P.objectTypes[obs[0]];
       const beside = has(s, BESIDE), on = has(s, ON);
       const t = beside && !on ? 'beside' : on && !beside ? 'on' : beside ? 'beside' : (o.occ ? 'on' : 'beside');
-      out.push({ t, p, obj: one(obs, P.objectTypes), ...(neg ? { neg: true } : {}), ...(only ? { only: true } : {}), src });
+      out.push({ t, p, obj: one(obs, P.objectTypes), ...mods, src });
     }
-    if (rms.length) out.push({ t: 'room', p, room: one(rms, P.rooms), ...(neg && !obs.length ? { neg: true } : {}), ...(only && !obs.length ? { only: true } : {}), src });
-    if (only && !obs.length && !rms.length) for (const c of out) if (c.t === 'row' || c.t === 'col') c.only = true;
+    if (rms.length) out.push({ t: 'room', p, room: one(rms, P.rooms), ...(neg && !obs.length ? { neg: true } : {}), ...(only && !obs.length ? { only: true } : {}), ...(onlySus && !obs.length ? { suspects: true } : {}), src });
+    if (only && !obs.length && !rms.length) for (const c of out) if (c.t === 'row' || c.t === 'col') Object.assign(c, { only: true }, onlySus ? { suspects: true } : {});
     return out.length ? out : null;
   }
 
@@ -228,6 +230,8 @@ const ClueParser = (() => {
   const MURDERER = /\b(asesin[oa]|murderer|killer)\b/;
   function restatesRule(s, who, P) {
     if (who.length > 1 || (who.length === 1 && who[0] !== P.victim)) return false;
+    // “the victim is not one of the suspects”: true by definition
+    if (/\b(no es|no era|is not|was not|isn't|wasn't)\b/.test(s) && /\b(suspects?|sospechos[oa]s?)\b/.test(s) && /victim/.test(s)) return true;
     if (MURDERER.test(s)) return /\b(sol[oa]|a solas|alone)\b/.test(s) && /\b(con|with)\b/.test(s);
     // only the victim's name and the word “victim”
     let rest = ' ' + s + ' ';
