@@ -3,6 +3,12 @@
 const ClueParser = (() => {
   const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[’`]/g, "'").replace(/[^a-z0-9'ñ\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+  // same clean-up but keeping capitals: short names such as "A" or "E" are only recognised as written ("A", not the word "a")
+  const normCase = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[’`]/g, "'").replace(/[^A-Za-z0-9'ñÑ\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+  // names that are also everyday words in English or Spanish must match their exact capitals
+  const COMMON = new Set(('a e i o u y el la lo los las un una uno de del al en con por sin sobre no si se me te le mi tu su ' +
+    'the an and or of to in on at by as is it be he we us so up if my no do go me').split(' '));
   const has = (s, re) => re.test(s);
 
   // furniture synonyms, keyed by icon name
@@ -15,7 +21,8 @@ const ClueParser = (() => {
     shelf: ['shelf', 'shelves', 'bookshelf', 'bookcase', 'cabinet', 'estanteria', 'estanterias', 'libreria', 'armario', 'estante'],
     tv: ['tv', 'television', 'tele', 'televisor', 'television'],
     car: ['car', 'cars', 'coche', 'coches', 'auto', 'automovil'],
-    water: ['puddle', 'water', 'charco', 'agua']
+    water: ['puddle', 'water', 'charco', 'agua'],
+    box: ['box', 'boxes', 'crate', 'crates', 'chest', 'caja', 'cajas', 'cajon', 'baul']
   };
   const NUM = { one: 1, a: 1, an: 1, single: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
     un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10 };
@@ -31,7 +38,12 @@ const ClueParser = (() => {
   const ON = /\b(on|onto|upon|sitting|seated|lying|standing on|sobre|encima|sentad[oa]|tumbad[oa]|acostad[oa]|subid[oa])\b/;
 
   function lookups(P) {
-    const people = P.people.map((p, k) => ({ k, keys: [norm(p.name), norm(p.name).split(' ')[0]] }));
+    const people = P.people.map((p, k) => {
+      const full = norm(p.name), first = full.split(' ')[0];
+      const strict = w => w.length <= 2 || COMMON.has(w);
+      // strict keys are matched case-sensitively against the sentence as written
+      return { k, keys: [full, first].filter(w => !strict(w)), cased: [normCase(p.name), normCase(p.name).split(' ')[0]].filter(w => strict(w.toLowerCase())) };
+    });
     const rooms = P.rooms.map((r, k) => {
       const n = norm(r.name), keys = [n];
       const w = n.split(' ');
@@ -45,13 +57,18 @@ const ClueParser = (() => {
     return { people, rooms, objs };
   }
   // all mentions of a list of entities, in order of appearance
-  function find(s, list) {
-    const hits = [];
+  function find(s, list, sc = s) {
+    const hits = [], q = k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     for (const e of list) {
       let best = -1;
       for (const key of e.keys) {
         if (!key) continue;
-        const m = new RegExp(`(^|[^a-z0-9ñ])${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^a-z0-9ñ])`).exec(s);
+        const m = new RegExp(`(^|[^a-z0-9ñ])${q(key)}(?=$|[^a-z0-9ñ])`).exec(s);
+        if (m && (best < 0 || m.index < best)) best = m.index;
+      }
+      for (const key of e.cased || []) {
+        if (!key) continue;
+        const m = new RegExp(`(^|[^A-Za-z0-9ñÑ])${q(key)}(?=$|[^A-Za-z0-9ñÑ])`).exec(sc);
         if (m && (best < 0 || m.index < best)) best = m.index;
       }
       if (best >= 0) hits.push({ k: e.k, at: best });
@@ -77,7 +94,7 @@ const ClueParser = (() => {
 
   function sentence(raw, P, L) {
     const s = norm(raw), out = [];
-    const ppl = find(s, L.people), rms = find(s, L.rooms), obs = find(s, L.objs);
+    const ppl = find(s, L.people, normCase(raw)), rms = find(s, L.rooms), obs = find(s, L.objs);
     const name = k => P.people[k].name, neg = has(s, NEG);
     const src = raw.trim();
     // --- rooms holding a number of people

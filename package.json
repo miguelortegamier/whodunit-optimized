@@ -4,7 +4,7 @@
   "private": true,
   "description": "Resolver puzzles Murdoku con programación lineal entera (HiGHS) y programación con restricciones",
   "scripts": {
-    "test": "node tests/test.js && node tests/i18n.test.js"
+    "test": "node tests/test.js && node tests/parser.fuzz.test.js && node tests/i18n.test.js"
   },
   "devDependencies": {
     "highs": "1.16.0",
