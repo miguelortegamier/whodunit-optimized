@@ -128,7 +128,7 @@ The table in *The integer program* above lists every type. The constraint search
 
 ## Architecture
 
-Everything runs in the visitor's browser: GitHub Pages only serves static files, and there is no server of ours or database. The lab page shows the same diagram (section *How this site works*).
+Everything runs in the visitor's browser: GitHub Pages only serves static files, and there is no server of ours or database.
 
 ```mermaid
 flowchart LR
