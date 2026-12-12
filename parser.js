@@ -234,12 +234,19 @@ const ClueParser = (() => {
     for (const w of [norm(P.people[P.victim].name), 'la victima', 'the victim', 'victima', 'victim']) rest = rest.replace(' ' + w + ' ', ' ');
     return who.length === 1 && /victim/.test(s) && /^\s*(?:(?:was|is|era|es|fue)\s+)?(?:la\s+|the\s+|el\s+)?(?:victima|victim)?\s*$/.test(rest);
   }
+  // how a sentence that continues the previous subject starts: a verb or a pronoun, never “there was” / “había”
+  const CONT = /^(?:(?:no|not|tampoco|also|tambien|but|pero|y|and)\s+)*(?:estaba|estuvo|era|fue|se encontraba|was|wasn't|is|had|tenia|he|she|they|el|ella|it)\b/;
   function parse(text, P) {
     const L = lookups(P), clues = [], unparsed = [], known = [];
+    let last = null; // the subject the previous line ended with
     for (const line of String(text).split('\n')) {
       let subject = null; // a sentence with no one named continues the previous sentence on the same line
+      let first = true;
       for (let raw of line.split(/(?<=[.;!?])\s+/).map(x => x.trim()).filter(x => x && /[a-zA-Z]/.test(x))) {
         const s = norm(raw), hits = find(s, L.people, normCase(raw), true), ppl = hits.map(h => h.k);
+        // a line that opens with a verb or a pronoun (“No estaba junto a una mesa.”, “He was in the hall.”) continues the line above
+        if (first && !ppl.length && last != null && CONT.test(s)) subject = last;
+        first = false;
         if (!ppl.length && subject != null) raw = P.people[subject].name + ' ' + raw.replace(/^[*\-•\s]+/, '');
         const who = ppl.length ? ppl : subject != null ? [subject] : [];
         if (restatesRule(s, who, P)) { known.push(raw); if (ppl.length === 1) subject = ppl[0]; continue; }
@@ -250,6 +257,7 @@ const ClueParser = (() => {
         if (ppl.length === 1 || (ppl.length > 1 && hits[0].at === 0)) subject = ppl[0];
         else if (ppl.length) subject = null;
       }
+      last = subject;
     }
     return { clues, unparsed, known };
   }
