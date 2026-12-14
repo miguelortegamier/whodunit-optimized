@@ -114,6 +114,8 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
   const strip = ({ src, ...c }) => c;
   for (const [s, e] of T) { const r = CP.parse(s, P); assert(r.clues.length === 1 && JSON.stringify(strip(r.clues[0])) === JSON.stringify(e), `rules: “${s}”`); }
   assert(CP.parse('The gardener saw Anna and Bruno whispering by the window.', P).clues.length === 0, 'rules: leave unclear sentences for the AI');
+  assert(JSON.stringify(CP.parse('Anna no es el forajido.\nBruno was the murderer.', P).clues.map(strip)) === JSON.stringify([{ t: 'sameRoom', p: 'Anna', q: 'Victor', neg: true }, { t: 'sameRoom', p: 'Bruno', q: 'Victor' }]), 'rules: “P is (not) the murderer” means P is (not) in the victim’s room');
+  assert(CP.parse('Anna estaba con el forajido.', P).unparsed.length === 1, 'rules: other sentences about the murderer stay unparsed');
   assert(CP.parse('La víctima no es uno de los sospechosos.', P).known.length === 1, 'rules: “the victim is not a suspect” restates the rules');
   const k1 = CP.parse('Victor, the victim. He was alone with the murderer.', P);
   assert(k1.clues.length === 0 && k1.unparsed.length === 0 && k1.known.length === 2, 'rules: sentences that restate the murder rule are recognised, not errors');

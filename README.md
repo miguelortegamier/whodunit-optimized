@@ -106,7 +106,7 @@ Every clue goes through three steps. Example: *“H was the only person sitting 
 - **Normalise.** Lower case, no accents or punctuation. One- or two-letter names and names that are also common words (A, E, “La”) are matched with their exact capitals.
 - **Recognise.** It looks for the case's people (“the victim” counts as the victim), rooms, and objects (by name and by synonyms of their icon). The first person named is the subject, unless the sentence opens with the relation (“East of B was D”: D is the subject). A sentence that names nobody continues the previous one's subject (the only person named there, or the one it started with).
 - **Classify**, from the most specific pattern to the most general:
-  - a mention of the murderer: the house rule, or left unparsed;
+  - a mention of the murderer (also “culprit”, “killer”, “outlaw”, «culpable», «forajido»): the house rule; “P was (not) the murderer” becomes `sameRoom` of P and the victim (negated), since the murderer is the only other person in the victim’s room; anything else is left unparsed;
   - nobody named, plus a room: `roomCount`; plus an object and a number (“exactly two people sat on a chair”): `objCount`; “no room was empty”: `noEmpty`;
   - two people: `aloneWith`, `sameRoom`, `adjacent`, `rowDiff` / `colDiff` (with a distance), `rowLess` / `colLess` (without one);
   - one person: `company` (“with another suspect”), `alone`, `row` / `col`, `beside` / `on` an object, `room`.

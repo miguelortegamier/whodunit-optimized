@@ -120,9 +120,11 @@ const ClueParser = (() => {
       const pre = s.slice(0, hits[0].at + 1);
       if ([NORTH, SOUTH, WEST, EAST, BESIDE].some(re => re.test(pre))) [ppl[0], ppl[1]] = [ppl[1], ppl[0]];
     }
-    if (MURDERER.test(s)) return null; // “X was alone with the murderer”, etc.: leave it to a person or an AI
     const name = k => P.people[k].name, neg = has(s, NEG);
     const src = raw.trim();
+    if (MURDERER.test(s) && ppl.length === 1 && P.victim != null && ppl[0] !== P.victim && IS_MURDERER.test(s))
+      return [{ t: 'sameRoom', p: name(ppl[0]), q: name(P.victim), ...(neg ? { neg: true } : {}), src }];
+    if (MURDERER.test(s)) return null; // “X was with the murderer”, etc.: leave it to a person or an AI
     // --- nobody named: counts of people
     const nobody = /\b(nobody|no one|noone|nadie|ninguna persona|ningun sospechoso|ninguno)\b/.test(s), empty = /\b(empty|vacia|vacio|vacias|vacios)\b/.test(s);
     if (!ppl.length && !rms.length && !obs.length && /\b(rooms?|areas?|zones?|habitacion(?:es)?|cuartos?|salas?|estancias?|zonas?)\b/.test(s)) {
@@ -227,7 +229,9 @@ const ClueParser = (() => {
   }
 
   // sentences that only restate the general rule (“V, the victim.”, “the victim was alone with the murderer”)
-  const MURDERER = /\b(asesin[oa]|murderer|killer)\b/;
+  const MURDERER = /\b(asesin[oa]|culpable|forajid[oa]|murderer|killer|culprit|outlaw)\b/;
+  // “D is (not) the murderer”: the murderer is the only other person in the victim's room
+  const IS_MURDERER = /\b(?:es|era|fue|is|was)\s+(?:not\s+)?(?:el|la|the)\s+(?:asesin[oa]|culpable|forajid[oa]|murderer|killer|culprit|outlaw)\b/;
   function restatesRule(s, who, P) {
     if (who.length > 1 || (who.length === 1 && who[0] !== P.victim)) return false;
     // “the victim is not one of the suspects”: true by definition
