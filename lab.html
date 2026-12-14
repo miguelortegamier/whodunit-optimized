@@ -254,13 +254,13 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
 </main>
 <footer style="max-width:1240px;margin:auto;padding:0 20px 40px;color:var(--mute);font-size:14px"><p data-t="html">Solvers: <a href="https://highs.dev/" target="_blank" rel="noopener">HiGHS</a> for the integer program, run in the browser through <a href="https://github.com/lovasoa/highs-js" target="_blank" rel="noopener">highs-js</a> (WebAssembly); the constraint search is our own code, <a href="https://github.com/miguelortegamier/whodunit-optimized/blob/main/core.js" target="_blank" rel="noopener">core.js</a>. Formulas: <a href="https://katex.org/" target="_blank" rel="noopener">KaTeX</a>. Source code: <a href="https://github.com/miguelortegamier/whodunit-optimized" target="_blank" rel="noopener">github.com/miguelortegamier/whodunit-optimized</a>.</p><p data-t="html">Inspired by <a href="https://murdoku.com/" target="_blank" rel="noopener">Murdoku</a> by Manuel Garand. Murdoku™ is a trademark of Digivoid Studios Inc. This is an independent, non-commercial educational demo, not affiliated with or endorsed by them. Provided as is.</p></footer>
 
-<script src="i18n.es.js?v=20261214b"></script>
-<script src="i18n.js?v=20261214b"></script>
-<script src="catalog.js?v=20261214b"></script>
-<script src="core.js?v=20261214b"></script>
-<script src="parser.js?v=20261214b"></script>
-<script src="latex.js?v=20261214b"></script>
-<script src="analysis.js?v=20261214b"></script>
+<script src="i18n.es.js?v=20261214c"></script>
+<script src="i18n.js?v=20261214c"></script>
+<script src="catalog.js?v=20261214c"></script>
+<script src="core.js?v=20261214c"></script>
+<script src="parser.js?v=20261214c"></script>
+<script src="latex.js?v=20261214c"></script>
+<script src="analysis.js?v=20261214c"></script>
 <script>
 {
 const SAMPLE = {"n": 6, "rooms": [{"name": "Living room", "color": "#f4c95d"}, {"name": "Kitchen", "color": "#8fd1b4"}, {"name": "Bedroom", "color": "#b9a7e8"}, {"name": "Bathroom", "color": "#8cc6ef"}, {"name": "Garden", "color": "#a8d672"}], "objectTypes": [{"name": "Chair", "occ": true, "icon": "chair"}, {"name": "Rug", "occ": true, "icon": "rug"}, {"name": "Bed", "occ": true, "icon": "bed"}, {"name": "Table", "occ": false, "icon": "table"}, {"name": "Plant", "occ": false, "icon": "plant"}, {"name": "Bookshelf", "occ": false, "icon": "shelf"}], "cellRoom": [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [2, 2, 3, 3, 1, 1], [2, 2, 3, 3, 4, 4], [2, 2, 4, 4, 4, 4], [2, 2, 4, 4, 4, 4]], "cellObj": [[null, 1, 1, 3, null, null], [5, null, null, 3, null, null], [5, null, null, null, null, 0], [null, null, null, null, 0, null], [null, 2, null, null, 4, null], [null, 2, null, null, null, null]], "people": [{"name": "Anna"}, {"name": "Bruno"}, {"name": "Clara"}, {"name": "Diego"}, {"name": "Elena"}, {"name": "Victor"}], "victim": 5, "clues": [{"t": "on", "p": "Anna", "obj": "Rug", "src": "Anna was standing on a rug."}, {"t": "beside", "p": "Bruno", "obj": "Table", "src": "Bruno was beside a table."}, {"t": "room", "p": "Clara", "room": "Bathroom", "src": "Clara was in the bathroom."}, {"t": "on", "p": "Diego", "obj": "Bed", "src": "Diego was lying on a bed."}, {"t": "beside", "p": "Elena", "obj": "Plant", "src": "Elena was next to a plant."}], "clueText": "Anna was standing on a rug.\nBruno was beside a table.\nClara was in the bathroom.\nDiego was lying on a bed.\nElena was next to a plant."};

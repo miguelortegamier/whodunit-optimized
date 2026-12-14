@@ -264,6 +264,8 @@ const ClueParser = (() => {
       if (!roles.some(r => r.name === m[1])) roles.push({ name: m[1], at: new RegExp(`^(?:el|la|the)\\s+${m[1]}\\b`), any: new RegExp(`\\b(?:el|la|the)\\s+${m[1]}\\b`), raw: new RegExp(`\\b(?:el|la|the)\\s+${m[1]}\\b`, 'i') });
     const P2 = roles.length ? { ...P, people: [...P.people, { name: PH }] } : null, L2 = P2 && lookups(P2);
     let last = null; // the subject the previous line ended with
+    let pair = null; // the two people of the previous sentence, for “I estaba en una zona diferente” right after “I estaba al sur de H”
+    const OTHER_ROOM = /\b(?:different|another|other|otr[oa]|distint[oa]|diferente)\s+(?:room|zone|area|habitacion|cuarto|sala|zona|estancia)\b|\b(?:room|zone|area|habitacion|cuarto|sala|zona|estancia)\s+(?:distint[oa]|diferente)\b/;
     for (const line of String(text).split('\n')) {
       let subject = null; // a sentence with no one named continues the previous sentence on the same line
       let first = true;
@@ -300,6 +302,11 @@ const ClueParser = (() => {
         if (!ppl.length && subject != null) raw = P.people[subject].name + ' ' + raw.replace(/^[*\-•\s]+/, '');
         const who = ppl.length ? ppl : subject != null ? [subject] : [];
         if (restatesRule(s, who, P)) { known.push(raw); if (ppl.length === 1) subject = ppl[0]; continue; }
+        if (ppl.length === 1 && pair && pair.includes(ppl[0]) && OTHER_ROOM.test(s) && !find(s, L.rooms).length && !find(s, L.objs).length) {
+          clues.push({ t: 'sameRoom', p: P.people[ppl[0]].name, q: P.people[pair.find(k => k !== ppl[0])].name, neg: true, src: raw.trim() });
+          pair = null; subject = ppl[0]; continue;
+        }
+        pair = ppl.length === 2 ? ppl : null;
         let r = null;
         try { r = sentence(raw, P, L); } catch (e) { r = null; }
         if (r && r.length) clues.push(...r); else unparsed.push(raw);
