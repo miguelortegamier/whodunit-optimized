@@ -163,8 +163,12 @@ const ClueParser = (() => {
     if (ppl.length >= 2) {
       const q = name(ppl[1]);
       if (/\b(alone with|a solas con|sol[oa] con|only with)\b/.test(s)) return [{ t: 'aloneWith', p, q, src }];
-      if (/\b(same room|misma habitacion|mismo cuarto|misma sala)\b/.test(s)) return [{ t: 'sameRoom', p, q, ...(neg ? { neg: true } : {}), src }];
-      if (/\b(different room|another room|otra habitacion|distinta habitacion|diferente habitacion|habitacion distinta|habitacion diferente)\b/.test(s)) return [{ t: 'sameRoom', p, q, neg: true, src }];
+      // same or another room; it may come with a direction (“al sur de Hazel, en una zona diferente”)
+      const RW = '(?:room|zone|area|habitacion|cuarto|sala|zona|estancia)';
+      const other = new RegExp(`\\b(?:different|another|other|otr[oa]|distint[oa]|diferente)\\s+${RW}\\b|\\b${RW}\\s+(?:distint[oa]|diferente)\\b`).test(s);
+      const same = !other && new RegExp(`\\b(?:same|mism[oa])\\s+${RW}\\b`).test(s);
+      const roomPart = other ? [{ t: 'sameRoom', p, q, neg: true, src }] : same ? [{ t: 'sameRoom', p, q, ...(neg ? { neg: true } : {}), src }] : [];
+      const rest = (() => {
       if (/\b(same row|misma fila)\b/.test(s)) return [{ t: 'rowDiff', p, q, d: 0, src }];
       if (/\b(same column|misma columna)\b/.test(s)) return [{ t: 'colDiff', p, q, d: 0, src }];
       const qn = norm(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -185,6 +189,10 @@ const ClueParser = (() => {
         return [west !== neg ? { t: 'colLess', p, q, src } : { t: 'colLess', p: q, q: p, src }];
       }
       return null;
+      })();
+      // with a room part, a negation belongs to it (“not in the same room”), not to the direction
+      const out2 = [...(rest && !(roomPart.length && neg && same) ? rest : []), ...roomPart];
+      return out2.length ? out2 : null;
     }
     // --- one person
     // "with another suspect", "con otros dos sospechosos", "acompañado de otra persona": p's room holds exactly k more people
@@ -229,9 +237,13 @@ const ClueParser = (() => {
   }
 
   // sentences that only restate the general rule (“V, the victim.”, “the victim was alone with the murderer”)
-  const MURDERER = /\b(asesin[oa]|culpable|forajid[oa]|murderer|killer|culprit|outlaw)\b/;
+  const MURDERER = /\b(asesin[oa]|culpable|murderer|killer|culprit)\b/;
   // “D is (not) the murderer”: the murderer is the only other person in the victim's room
-  const IS_MURDERER = /\b(?:es|era|fue|is|was)\s+(?:not\s+)?(?:el|la|the)\s+(?:asesin[oa]|culpable|forajid[oa]|murderer|killer|culprit|outlaw)\b/;
+  const IS_MURDERER = /\b(?:es|era|fue|is|was)\s+(?:not\s+)?(?:el|la|the)\s+(?:asesin[oa]|culpable|murderer|killer|culprit)\b/;
+  // a hidden role: “Hay exactamente un forajido escondido entre los sospechosos”, “Exactly one outlaw is hiding among the suspects”
+  const DECL = /\b(?:hay|habia|there\s+(?:is|was))\s+(?:exactamente\s+|exactly\s+|solo\s+|only\s+)?(?:un|una|one|an?)\s+([a-z]+)\s+(?:(?:que\s+)?(?:esta|estaba)\s+|(?:who\s+)?(?:is|was)\s+)?(?:escondid[oa]|ocult[oa]|hidden|hiding)\s+(?:entre|among)\b/;
+  const PH = 'Qzxrole';
+  const SET = ['room', 'row', 'col', 'on', 'beside', 'rowWith', 'colWith', 'corner', 'edge']; // stands for the role while a sentence about it is read like one about a person
   function restatesRule(s, who, P) {
     if (who.length > 1 || (who.length === 1 && who[0] !== P.victim)) return false;
     // “the victim is not one of the suspects”: true by definition
@@ -243,15 +255,45 @@ const ClueParser = (() => {
     return who.length === 1 && /victim/.test(s) && /^\s*(?:(?:was|is|era|es|fue)\s+)?(?:la\s+|the\s+|el\s+)?(?:victima|victim)?\s*$/.test(rest);
   }
   // how a sentence that continues the previous subject starts: a verb or a pronoun, never “there was” / “había”
-  const CONT = /^(?:(?:no|not|tampoco|also|tambien|but|pero|y|and)\s+)*(?:estaba|estuvo|era|fue|se encontraba|was|wasn't|is|had|tenia|he|she|they|el|ella|it)\b/;
+  const CONT = /^(?:(?:no|not|tampoco|also|tambien|but|pero|y|and)\s+)*(?:(?:el|ella|he|she|they|it)\s+(?:no\s+|not\s+)?)?(?:estaba|estuvo|era|fue|se encontraba|was|wasn't|were|is|had|tenia)\b/;
   function parse(text, P) {
     const L = lookups(P), clues = [], unparsed = [], known = [];
+    // hidden roles declared anywhere in the text
+    const roles = [];
+    for (const m of String(text).split(/\n|(?<=[.;!?])\s+/).map(x => DECL.exec(norm(x))).filter(Boolean))
+      if (!roles.some(r => r.name === m[1])) roles.push({ name: m[1], at: new RegExp(`^(?:el|la|the)\\s+${m[1]}\\b`), any: new RegExp(`\\b(?:el|la|the)\\s+${m[1]}\\b`), raw: new RegExp(`\\b(?:el|la|the)\\s+${m[1]}\\b`, 'i') });
+    const P2 = roles.length ? { ...P, people: [...P.people, { name: PH }] } : null, L2 = P2 && lookups(P2);
     let last = null; // the subject the previous line ended with
     for (const line of String(text).split('\n')) {
       let subject = null; // a sentence with no one named continues the previous sentence on the same line
       let first = true;
       for (let raw of line.split(/(?<=[.;!?])\s+/).map(x => x.trim()).filter(x => x && /[a-zA-Z]/.test(x))) {
         const s = norm(raw), hits = find(s, L.people, normCase(raw), true), ppl = hits.map(h => h.k);
+        const role = roles.find(r => r.any.test(s)) || (DECL.test(s) ? roles.find(r => r.name === DECL.exec(s)[1]) : null);
+        if (role) {
+          const src = raw.trim();
+          first = false;
+          if (DECL.test(s)) { clues.push({ t: 'hidden', role: role.name, src }); subject = null; continue; }
+          // “the outlaw may or may not be the murderer”: nothing to add
+          if (MURDERER.test(s) && /\b(puede|podria|may|might|could|o no|or not)\b/.test(s)) { known.push(raw); continue; }
+          if (!ppl.length && role.at.test(s)) {
+            // “El forajido estaba junto a una mesa”: read it as a sentence about a person, then hand it to the role
+            let r = null;
+            try { r = sentence(raw.replace(role.raw, PH), P2, L2); } catch (e) { r = null; }
+            const ok = r && r.length && r.every(c => c.p === PH && !('q' in c) && SET.includes(c.t));
+            if (ok) clues.push(...r.map(({ p, only, suspects, ...c }) => ({ ...c, role: role.name, src }))); else unparsed.push(raw);
+            subject = null; continue;
+          }
+          const who = ppl.length ? ppl[0] : subject;
+          if (who == null || ppl.length > 1) { unparsed.push(raw); continue; }
+          const neg = has(s, NEG), p = P.people[who].name;
+          if (who === P.victim && neg) known.push(raw); // the victim is never a suspect
+          else if (new RegExp(`\\b(?:es|era|fue|is|was)\\s+(?:not\\s+)?(?:el|la|the)\\s+${role.name}\\b`).test(s)) clues.push({ t: 'roleIs', p, role: role.name, ...(neg ? { neg: true } : {}), src: ppl.length ? src : p + ' ' + src });
+          else if (new RegExp(`\\b(?:con|with)\\s+(?:el|la|the)\\s+${role.name}\\b`).test(s)) clues.push({ t: 'roleWith', p, role: role.name, ...(neg ? { neg: true } : {}), src: ppl.length ? src : p + ' ' + src });
+          else unparsed.push(raw);
+          if (ppl.length) subject = ppl[0];
+          continue;
+        }
         // a line that opens with a verb or a pronoun (“No estaba junto a una mesa.”, “He was in the hall.”) continues the line above
         if (first && !ppl.length && last != null && CONT.test(s)) subject = last;
         first = false;

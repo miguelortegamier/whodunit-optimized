@@ -67,6 +67,28 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
     T({ t, p: name, obj: ot.name, only: true }, 'Infeasible');
     T({ t, p: name, obj: ot.name, only: true, suspects: true }, 'Optimal');
   }
+  // hidden roles: “exactly one outlaw among the suspects”
+  {
+    const H = { t: 'hidden', role: 'Outlaw' }, sus = P.people.map((x, k) => k).filter(k => k !== P.victim);
+    const roomOf = k => sol[k].r, mates = k => sus.filter(q => q !== k && roomOf(q) === roomOf(k));
+    const TR = (cs, want, label) => {
+      const W2 = Core.prepare({ ...P, clues: [...P.clues, H, ...cs] });
+      const lp = h.solve(Core.buildLP(W2)).Status, cp = Core.solveCP(W2, 1).sols.length ? 'Optimal' : 'Infeasible';
+      assert(lp === want && cp === want, `roles: ${label} → ${want} (LP ${lp}, CP ${cp})`);
+    };
+    TR([{ t: 'roleIs', p: 'Anna', role: 'Outlaw' }], 'Optimal', 'Anna is the outlaw');
+    TR([{ t: 'roleIs', p: 'Victor', role: 'Outlaw' }], 'Infeasible', 'the victim is never the outlaw');
+    TR(sus.map(k => ({ t: 'roleIs', p: P.people[k].name, role: 'Outlaw', neg: true })), 'Infeasible', 'nobody is the outlaw');
+    for (const k of sus) TR([{ t: 'roleWith', p: P.people[k].name, role: 'Outlaw' }], mates(k).length ? 'Optimal' : 'Infeasible', `${P.people[k].name} was with the outlaw`);
+    for (const ot of P.objectTypes) {
+      const S = Core.prepare({ ...P, clues: [{ t: 'beside', p: 'Anna', obj: ot.name }] }).clues[0].S;
+      const any = sus.some(k => S.some(d => d.i === sol[k].i && d.j === sol[k].j));
+      TR([{ t: 'beside', role: 'Outlaw', obj: ot.name }], any ? 'Optimal' : 'Infeasible', `the outlaw was beside a ${ot.name}`);
+    }
+    const W3 = Core.prepare({ ...P, clues: [...P.clues, H, { t: 'roleIs', p: 'Clara', role: 'Outlaw' }] });
+    assert(JSON.stringify(Core.roleCandidates(W3, Core.solveCP(W3, 1).sols[0], 0)) === JSON.stringify([2]), 'roles: the solution names the outlaw');
+    assert(Core.prepare({ ...P, clues: [{ t: 'roleIs', p: 'Anna', role: 'Outlaw' }] }).errors.length === 1, 'roles: an undeclared role is reported');
+  }
   const emptyRoom = P.rooms.findIndex((r, i) => W.cells.some(d => d.r === i && W.occ(d)) && !sol.some(c => c.r === i));
   T({ t: 'noEmpty' }, emptyRoom < 0 ? 'Optimal' : 'Infeasible');
   for (const [i, r] of P.rooms.entries()) T({ t: 'roomCount', room: r.name, count: 0, neg: true }, sol.some(c => c.r === i) ? 'Optimal' : 'Infeasible');
@@ -114,8 +136,12 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
   const strip = ({ src, ...c }) => c;
   for (const [s, e] of T) { const r = CP.parse(s, P); assert(r.clues.length === 1 && JSON.stringify(strip(r.clues[0])) === JSON.stringify(e), `rules: “${s}”`); }
   assert(CP.parse('The gardener saw Anna and Bruno whispering by the window.', P).clues.length === 0, 'rules: leave unclear sentences for the AI');
-  assert(JSON.stringify(CP.parse('Anna no es el forajido.\nBruno was the murderer.', P).clues.map(strip)) === JSON.stringify([{ t: 'sameRoom', p: 'Anna', q: 'Victor', neg: true }, { t: 'sameRoom', p: 'Bruno', q: 'Victor' }]), 'rules: “P is (not) the murderer” means P is (not) in the victim’s room');
-  assert(CP.parse('Anna estaba con el forajido.', P).unparsed.length === 1, 'rules: other sentences about the murderer stay unparsed');
+  assert(JSON.stringify(CP.parse('Anna no era el asesino.\nBruno was the murderer.', P).clues.map(strip)) === JSON.stringify([{ t: 'sameRoom', p: 'Anna', q: 'Victor', neg: true }, { t: 'sameRoom', p: 'Bruno', q: 'Victor' }]), 'rules: “P is (not) the murderer” means P is (not) in the victim’s room');
+  assert(CP.parse('Anna estaba con el asesino.', P).unparsed.length === 1, 'rules: other sentences about the murderer stay unparsed');
+  {
+    const r = CP.parse('Hay exactamente un forajido escondido entre los sospechosos. El forajido puede ser o no el asesino.\nEl forajido estaba junto a una mesa.\nDiego no es el forajido. Estaba junto a una silla.\nAnna estaba sentada en una silla. Estaba con el forajido.\nElena estaba al sur de Anna, en una zona diferente.\nVictor, la víctima. No es el forajido.', P);
+    assert(JSON.stringify(r.clues.map(strip)) === JSON.stringify([{ t: 'hidden', role: 'forajido' }, { t: 'beside', obj: 'Table', role: 'forajido' }, { t: 'roleIs', p: 'Diego', role: 'forajido', neg: true }, { t: 'beside', p: 'Diego', obj: 'Chair' }, { t: 'on', p: 'Anna', obj: 'Chair' }, { t: 'roleWith', p: 'Anna', role: 'forajido' }, { t: 'rowLess', p: 'Anna', q: 'Elena' }, { t: 'sameRoom', p: 'Elena', q: 'Anna', neg: true }]) && !r.unparsed.length, 'rules: a hidden role (forajido) and the clues about it: ' + JSON.stringify(r.clues.map(strip)) + JSON.stringify(r.unparsed));
+  }
   assert(CP.parse('La víctima no es uno de los sospechosos.', P).known.length === 1, 'rules: “the victim is not a suspect” restates the rules');
   const k1 = CP.parse('Victor, the victim. He was alone with the murderer.', P);
   assert(k1.clues.length === 0 && k1.unparsed.length === 0 && k1.known.length === 2, 'rules: sentences that restate the murder rule are recognised, not errors');
@@ -136,7 +162,8 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
     { t: 'aloneWith', p: 'Diego', q: 'Victor' }, { t: 'roomCount', room: 'Kitchen', count: 1 }, { t: 'rowLess', p: 'Anna', q: 'Elena' }, { t: 'colDiff', p: 'Clara', q: 'Anna', d: 1 },
     { t: 'company', p: 'Diego', count: 1, suspects: false }, { t: 'on', p: 'Anna', obj: ['Rug', 'Chair'] }, { t: 'row', p: 'Anna', k: 1, only: true }, { t: 'room', p: 'Clara', room: ['Kitchen', 'Bathroom'], neg: true },
     { t: 'rowWith', p: 'Elena', obj: 'Plant' }, { t: 'colWith', p: 'Clara', obj: ['Table', 'Bed'] }, { t: 'corner', p: 'Clara' }, { t: 'corner', p: 'Anna', of: 'house' }, { t: 'edge', p: 'Bruno' }, { t: 'edge', p: 'Elena', of: 'house', neg: true },
-    { t: 'objCount', obj: 'Chair', count: 1 }, { t: 'objCount', obj: ['Plant', 'Table'], count: 2, rel: 'beside' }, { t: 'noEmpty' }, { t: 'roomCount', room: 'Garden', count: 0, neg: true }, { t: 'beside', p: 'Bruno', obj: 'Table', only: true, suspects: true }];
+    { t: 'objCount', obj: 'Chair', count: 1 }, { t: 'objCount', obj: ['Plant', 'Table'], count: 2, rel: 'beside' }, { t: 'noEmpty' }, { t: 'roomCount', room: 'Garden', count: 0, neg: true }, { t: 'beside', p: 'Bruno', obj: 'Table', only: true, suspects: true },
+    { t: 'hidden', role: 'Outlaw' }, { t: 'beside', role: 'Outlaw', obj: 'Table' }, { t: 'roleIs', p: 'Diego', role: 'Outlaw', neg: true }, { t: 'roleWith', p: 'Anna', role: 'Outlaw' }];
   const m = Latex.build(Core.prepare({ ...P, clues: all }), { describe: Core.describe });
   const clues = m.sections.find(s => s.title === 'Clues').items;
   assert(clues.length === all.length && clues.every(it => it.math), 'latex: every clue type gets a formula');

@@ -21,7 +21,8 @@ const Latex = (() => {
       { note: t('Neighbours of a square: up, down, left or right, in the same room'), math: `\\mathcal{N}(c)=\\{c'\\in\\mathcal{C}: |i_c-i_{c'}|+|j_c-j_{c'}|=1,\\ \\text{room}(c')=\\text{room}(c)\\}` }
     ] });
     sections.push({ title: t('Variables'), items: [
-      { note: t('1 if person p stands on square c'), math: `x_{p,c}\\in\\{0,1\\}\\qquad \\forall p\\in\\mathcal{P},\\ c\\in\\mathcal{C}` }
+      { note: t('1 if person p stands on square c'), math: `x_{p,c}\\in\\{0,1\\}\\qquad \\forall p\\in\\mathcal{P},\\ c\\in\\mathcal{C}` },
+      ...W.roles.map(r => ({ note: t('1 if suspect p is the hidden {role}', { role: String(r).toLowerCase() }), math: `z_{${txt(r)},p}\\in\\{0,1\\}\\qquad \\forall p\\in\\mathcal{P}\\setminus\\{v\\}` }))
     ] });
     sections.push({ title: t('Auxiliary expressions (not variables)'), items: [
       { note: t('Person p is in room r'), math: `y_{p,r}=\\sum_{c\\in\\mathcal{C}_r} x_{p,c}` },
@@ -40,7 +41,15 @@ const Latex = (() => {
     W.clues.forEach((c, k) => {
       const K = k + 1, S = `S_{${K}}`, p = c.P, q = c.Q, lines = [];
       const neg = !!c.neg;
-      if (c.S) {
+      const Z = c.role != null ? txt(c.role) : '';
+      if (c.t === 'hidden') {
+        lines.push(`\\sum_{p\\ne v} z_{${Z},p}=1`);
+      } else if (c.t === 'roleIs') {
+        lines.push(`z_{${Z},${nm(p)}}=${neg ? 0 : 1}`);
+      } else if (c.t === 'roleWith') {
+        if (!neg) lines.push(`z_{${Z},${nm(p)}}=0`);
+        lines.push(neg ? `z_{${Z},q}+y_{q,r}+${y(p)}\\le 2\\qquad \\forall q\\notin\\{${nm(p)},v\\},\\ r\\in\\mathcal{R}` : `z_{${Z},q}+y_{q,r}-${y(p)}\\le 1\\qquad \\forall q\\notin\\{${nm(p)},v\\},\\ r\\in\\mathcal{R}`);
+      } else if (c.S) {
         let def;
         if (c.t === 'room') def = c.Rs.map(room).join('\\cup ');
         else if (c.t === 'row') def = `\\{c\\in\\mathcal{C}: i_c=${c.k}\\}`;
@@ -52,7 +61,8 @@ const Latex = (() => {
         else if (c.t === 'corner') def = c.of === 'house' ? `\\{c\\in\\mathcal{C}: i_c\\in\\{1,n\\},\\ j_c\\in\\{1,n\\}\\}` : `\\{c\\in\\mathcal{C}: \\text{${esc(t('a wall above or below, and to the left or right'))}}\\}`;
         else def = c.of === 'house' ? `\\{c\\in\\mathcal{C}: i_c\\in\\{1,n\\}\\ \\text{${esc(t('or'))}}\\ j_c\\in\\{1,n\\}\\}` : `\\{c\\in\\mathcal{C}: \\text{${esc(t('at least one side against a wall'))}}\\}`;
         lines.push(`${S}=${def}`);
-        lines.push(`\\sum_{c\\in ${S}} ${x(p)}=${neg ? 0 : 1}`);
+        if (c.role != null && p == null) lines.push(neg ? `z_{${Z},p}+\\sum_{c\\in ${S}} x_{p,c}\\le 1\\qquad \\forall p\\ne v` : `z_{${Z},p}\\le \\sum_{c\\in ${S}} x_{p,c}\\qquad \\forall p\\ne v`);
+        else lines.push(`\\sum_{c\\in ${S}} ${x(p)}=${neg ? 0 : 1}`);
         if (c.only && !neg) lines.push(`\\sum_{${c.suspects ? `q\\notin\\{${nm(p)},v\\}` : `q\\ne ${nm(p)}`}}\\ \\sum_{c\\in ${S}} x_{q,c}=0`);
         sets.push({ K, cells: c.S.filter(W.occ) });
       } else if (c.t === 'sameRoom') {

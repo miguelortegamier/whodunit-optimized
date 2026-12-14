@@ -223,7 +223,7 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
       <details><summary data-t>Edit constraints as JSON</summary>
         <textarea id="clueJson" spellcheck="false" style="font:13px/1.45 ui-monospace,monospace;min-height:200px"></textarea>
         <div class="row" style="margin-top:8px"><button id="applyClues" data-t>Apply</button><span id="clueJsonMsg" class="mini"></span></div>
-        <p class="mini" data-t="html">Types: <code>room</code>, <code>row</code>, <code>col</code>, <code>on</code>, <code>beside</code> (person p), <code>sameRoom</code>, <code>adjacent</code>, <code>rowLess</code>, <code>colLess</code> (p and q; accept <code>"neg": true</code>), <code>rowDiff</code>/<code>colDiff</code> (p, q, d = row(p) − row(q)), <code>alone</code> (p), <code>aloneWith</code> (p, q), <code>roomCount</code> (room, count), <code>company</code> (p, count, <code>suspects: true</code> if they are suspects, so not the victim). <code>room</code> and <code>obj</code> accept a list for “X or Y” (with <code>neg</code>: “neither X nor Y”); <code>room</code>, <code>row</code>, <code>col</code>, <code>on</code> and <code>beside</code> accept <code>"only": true</code> (nobody else is there; add <code>"suspects": true</code> when it says “the only suspect”, so the victim may be there too). Also <code>rowWith</code>, <code>colWith</code> (p, obj: in the same row or column as that object), <code>corner</code> and <code>edge</code> (p; a corner, or a square against a wall, of the person's room; with <code>"of": "house"</code>, of the whole board). With nobody in particular: <code>objCount</code> (obj, count, <code>"rel": "beside"</code> to count people next to it instead of on it), <code>noEmpty</code> (no room was empty), and <code>roomCount</code> with <code>"neg": true</code> and count 0 (that room was not empty).</p>
+        <p class="mini" data-t="html">Types: <code>room</code>, <code>row</code>, <code>col</code>, <code>on</code>, <code>beside</code> (person p), <code>sameRoom</code>, <code>adjacent</code>, <code>rowLess</code>, <code>colLess</code> (p and q; accept <code>"neg": true</code>), <code>rowDiff</code>/<code>colDiff</code> (p, q, d = row(p) − row(q)), <code>alone</code> (p), <code>aloneWith</code> (p, q), <code>roomCount</code> (room, count), <code>company</code> (p, count, <code>suspects: true</code> if they are suspects, so not the victim). <code>room</code> and <code>obj</code> accept a list for “X or Y” (with <code>neg</code>: “neither X nor Y”); <code>room</code>, <code>row</code>, <code>col</code>, <code>on</code> and <code>beside</code> accept <code>"only": true</code> (nobody else is there; add <code>"suspects": true</code> when it says “the only suspect”, so the victim may be there too). Also <code>rowWith</code>, <code>colWith</code> (p, obj: in the same row or column as that object), <code>corner</code> and <code>edge</code> (p; a corner, or a square against a wall, of the person's room; with <code>"of": "house"</code>, of the whole board). With nobody in particular: <code>objCount</code> (obj, count, <code>"rel": "beside"</code> to count people next to it instead of on it), <code>noEmpty</code> (no room was empty), and <code>roomCount</code> with <code>"neg": true</code> and count 0 (that room was not empty). A hidden role (“exactly one outlaw is hiding among the suspects”): declare it with <code>{"t": "hidden", "role": "outlaw"}</code>; then <code>roleIs</code> (p, role; neg: p is not it), <code>roleWith</code> (p, role: p shared a room with whoever it is), and any clue of the first group with <code>"role"</code> instead of <code>"p"</code> (“the outlaw was beside a table”).</p>
       </details>
     </div>
   </div>
@@ -254,13 +254,13 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
 </main>
 <footer style="max-width:1240px;margin:auto;padding:0 20px 40px;color:var(--mute);font-size:14px"><p data-t="html">Solvers: <a href="https://highs.dev/" target="_blank" rel="noopener">HiGHS</a> for the integer program, run in the browser through <a href="https://github.com/lovasoa/highs-js" target="_blank" rel="noopener">highs-js</a> (WebAssembly); the constraint search is our own code, <a href="https://github.com/miguelortegamier/whodunit-optimized/blob/main/core.js" target="_blank" rel="noopener">core.js</a>. Formulas: <a href="https://katex.org/" target="_blank" rel="noopener">KaTeX</a>. Source code: <a href="https://github.com/miguelortegamier/whodunit-optimized" target="_blank" rel="noopener">github.com/miguelortegamier/whodunit-optimized</a>.</p><p data-t="html">Inspired by <a href="https://murdoku.com/" target="_blank" rel="noopener">Murdoku</a> by Manuel Garand. Murdoku™ is a trademark of Digivoid Studios Inc. This is an independent, non-commercial educational demo, not affiliated with or endorsed by them. Provided as is.</p></footer>
 
-<script src="i18n.es.js?v=20261214a"></script>
-<script src="i18n.js?v=20261214a"></script>
-<script src="catalog.js?v=20261214a"></script>
-<script src="core.js?v=20261214a"></script>
-<script src="parser.js?v=20261214a"></script>
-<script src="latex.js?v=20261214a"></script>
-<script src="analysis.js?v=20261214a"></script>
+<script src="i18n.es.js?v=20261214b"></script>
+<script src="i18n.js?v=20261214b"></script>
+<script src="catalog.js?v=20261214b"></script>
+<script src="core.js?v=20261214b"></script>
+<script src="parser.js?v=20261214b"></script>
+<script src="latex.js?v=20261214b"></script>
+<script src="analysis.js?v=20261214b"></script>
 <script>
 {
 const SAMPLE = {"n": 6, "rooms": [{"name": "Living room", "color": "#f4c95d"}, {"name": "Kitchen", "color": "#8fd1b4"}, {"name": "Bedroom", "color": "#b9a7e8"}, {"name": "Bathroom", "color": "#8cc6ef"}, {"name": "Garden", "color": "#a8d672"}], "objectTypes": [{"name": "Chair", "occ": true, "icon": "chair"}, {"name": "Rug", "occ": true, "icon": "rug"}, {"name": "Bed", "occ": true, "icon": "bed"}, {"name": "Table", "occ": false, "icon": "table"}, {"name": "Plant", "occ": false, "icon": "plant"}, {"name": "Bookshelf", "occ": false, "icon": "shelf"}], "cellRoom": [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [2, 2, 3, 3, 1, 1], [2, 2, 3, 3, 4, 4], [2, 2, 4, 4, 4, 4], [2, 2, 4, 4, 4, 4]], "cellObj": [[null, 1, 1, 3, null, null], [5, null, null, 3, null, null], [5, null, null, null, null, 0], [null, null, null, null, 0, null], [null, 2, null, null, 4, null], [null, 2, null, null, null, null]], "people": [{"name": "Anna"}, {"name": "Bruno"}, {"name": "Clara"}, {"name": "Diego"}, {"name": "Elena"}, {"name": "Victor"}], "victim": 5, "clues": [{"t": "on", "p": "Anna", "obj": "Rug", "src": "Anna was standing on a rug."}, {"t": "beside", "p": "Bruno", "obj": "Table", "src": "Bruno was beside a table."}, {"t": "room", "p": "Clara", "room": "Bathroom", "src": "Clara was in the bathroom."}, {"t": "on", "p": "Diego", "obj": "Bed", "src": "Diego was lying on a bed."}, {"t": "beside", "p": "Elena", "obj": "Plant", "src": "Elena was next to a plant."}], "clueText": "Anna was standing on a rug.\nBruno was beside a table.\nClara was in the bathroom.\nDiego was lying on a bed.\nElena was next to a plant."};
@@ -632,7 +632,8 @@ Constraint types (add "src" with the original sentence, and "neg": true to negat
 - {"t":"roomCount","room":R,"count":k} room R held exactly k people ("R was empty" → 0; "R was not empty" → count 0 with "neg": true). One room only
 - {"t":"objCount","obj":O,"count":k} exactly k people were on an object O, whoever they were ("exactly two people sat on a chair" → count 2; "nobody was on the bed" → 0); add "rel":"beside" to count the people next to O instead
 - {"t":"noEmpty"} no room was empty (every room held at least one person)
-- The murderer (also called the culprit, killer or outlaw, «asesino», «culpable», «forajido») is the only other person in the victim's room. "P was not the murderer" → {"t":"sameRoom","p":P,"q":"${P.people[P.victim]?.name}","neg":true}; "P was the murderer" → {"t":"sameRoom","p":P,"q":"${P.people[P.victim]?.name}"}. Never use company, room or roomCount for the murderer; any other sentence about the murderer goes in "unparsed"
+- A hidden role: "Exactly one outlaw is hiding among the suspects" → {"t":"hidden","role":"outlaw"} (use the word the text uses, e.g. "forajido"). It is never the victim and need not be the murderer. "The outlaw was beside a table" → {"t":"beside","role":"outlaw","obj":"Table"} (room, row, col, on, beside, rowWith, colWith, corner and edge accept "role" instead of "p"); "P was not the outlaw" → {"t":"roleIs","p":P,"role":"outlaw","neg":true}; "P was with the outlaw" → {"t":"roleWith","p":P,"role":"outlaw"}. "The outlaw may or may not be the murderer" adds nothing
+- The murderer (also called the culprit or killer, «asesino», «culpable») is the only other person in the victim's room. "P was not the murderer" → {"t":"sameRoom","p":P,"q":"${P.people[P.victim]?.name}","neg":true}; "P was the murderer" → {"t":"sameRoom","p":P,"q":"${P.people[P.victim]?.name}"}. Never use company, room or roomCount for the murderer; any other sentence about the murderer goes in "unparsed"
 - A sentence that names no person is never about a particular person: use objCount, roomCount or noEmpty, or put it in "unparsed". "The only person on a chair" with a name is on/only; "exactly one person on a chair" without a name is objCount
 - "room" and "obj" may be a list for alternatives: "P was in X or Y" → {"t":"room","p":P,"room":[X,Y]}; with "neg": true it means neither
 - {"t":"rowWith","p":P,"obj":O} / {"t":"colWith",...} P was in the same row / column as an object O (anywhere in that line)
@@ -707,6 +708,7 @@ function renderResult() {
   const u = R.u, uniqTxt = u === 'unica' ? t('Yes') : u === 'otra' ? t('No') : u === 'limite' ? '?' : '—';
   out.innerHTML = `<div class="stat">
       <div><b>${esc(P.people[murderer(sols[0])]?.name)}</b><span>${t('murderer')}</span></div>
+      ${(R.W?.roles || []).map((r, k) => { const cs = Core.roleCandidates(R.W, sols[shown], k); return `<div><b translate="no">${cs.map(p => esc(P.people[p].name)).join(' / ') || '—'}</b><span translate="no">${esc(String(r).toLowerCase())}</span></div>`; }).join('')}
       <div><b>${fmt(R.ms)}</b><span>${R.engine === 'cp' ? t('time · {n} nodes', { n: R.nodes }) : t('time')}</span></div>
       <div><b>${uniqTxt}</b><span>${t('unique solution')}</span></div></div>
     ${u === 'unica' ? `<div class="msg good">${R.engine === 'lp' ? t('Adding the cut Σ x<sub>p,c*(p)</sub> ≤ {k}, which excludes this solution, makes the model infeasible: the solution is unique.', { k: P.n - 1 }) : t('Exhaustive search finds no other solution: it is unique.')}</div>` : ''}
@@ -749,7 +751,7 @@ $('go').onclick = async () => {
   const ms = performance.now() - t0;
   $('go').disabled = false;
   result = { sols }; shown = 0;
-  R = { sols, status, ms, u, nodes, engine, lp: true, nv, nc };
+  R = { sols, status, ms, u, nodes, engine, lp: true, nv, nc, W };
   renderBoard(); renderResult();
 };
 
