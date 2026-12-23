@@ -89,6 +89,13 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
     assert(JSON.stringify(Core.roleCandidates(W3, Core.solveCP(W3, 1).sols[0], 0)) === JSON.stringify([2]), 'roles: the solution names the outlaw');
     assert(Core.prepare({ ...P, clues: [{ t: 'roleIs', p: 'Anna', role: 'Outlaw' }] }).errors.length === 1, 'roles: an undeclared role is reported');
   }
+  // two object types with the same name: a clue about that name means either of them
+  {
+    const dup = JSON.parse(JSON.stringify(P)); dup.objectTypes.unshift({ ...dup.objectTypes.find(o => o.name === 'Plant'), icon: 'box' });
+    dup.cellObj = dup.cellObj.map(r => r.map(o => o == null ? o : o + 1));
+    const Wd = Core.prepare({ ...dup, clues: [{ t: 'beside', p: 'Anna', obj: 'Plant' }] });
+    assert(Wd.clues[0].Os.length === 2 && Wd.clues[0].S.length > 0, 'core: a duplicated object name covers every object with that name');
+  }
   const emptyRoom = P.rooms.findIndex((r, i) => W.cells.some(d => d.r === i && W.occ(d)) && !sol.some(c => c.r === i));
   T({ t: 'noEmpty' }, emptyRoom < 0 ? 'Optimal' : 'Infeasible');
   for (const [i, r] of P.rooms.entries()) T({ t: 'roomCount', room: r.name, count: 0, neg: true }, sol.some(c => c.r === i) ? 'Optimal' : 'Infeasible');

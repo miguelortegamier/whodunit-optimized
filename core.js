@@ -29,7 +29,8 @@ const Core = (() => {
       if ('q' in c) o.Q = pIdx(c.q);
       // room / obj may be a list: “in the kitchen or the garden” → any of them
       if ('room' in c) { o.Rs = [].concat(c.room).map(rIdx); o.R = o.Rs[0]; }
-      if ('obj' in c) { o.Os = [].concat(c.obj).map(oIdx); o.O = o.Os[0]; }
+      // a name shared by several object types (two “Coffee machine” icons) means any of them
+      if ('obj' in c) { o.Os = [...new Set([].concat(c.obj).flatMap(name => { const i = oIdx(name); return i < 0 ? [i] : P.objectTypes.map((t, j) => j).filter(j => norm(P.objectTypes[j].name) === norm(name)); }))]; o.O = o.Os[0]; }
       if (c.t === 'roomCount' && o.Rs.length > 1) err('Clue {i}: a room count names one room (for “no room was empty” use noEmpty)', { i: k + 1 });
       if (c.t === 'roomCount' && c.neg && c.count !== 0) err('Clue {i}: “neg” on a room count only works with count 0 (“the room was not empty”)', { i: k + 1 });
       if (c.t === 'objCount' && !(c.count >= 0 && Number.isInteger(c.count))) err('Clue {i}: the count must be a whole number', { i: k + 1 });
