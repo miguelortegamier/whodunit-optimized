@@ -65,6 +65,15 @@ const Latex = (() => {
         else lines.push(`\\sum_{c\\in ${S}} ${x(p)}=${neg ? 0 : 1}`);
         if (c.only && !neg) lines.push(`\\sum_{${c.suspects ? `q\\notin\\{${nm(p)},v\\}` : `q\\ne ${nm(p)}`}}\\ \\sum_{c\\in ${S}} x_{q,c}=0`);
         sets.push({ K, cells: c.S.filter(W.occ) });
+      } else if (c.t === 'someone') {
+        // the squares the other person may stand on, and how they must stand to p's square c
+        const pred = String(describe({ ...(c.who || {}), p: '@' }, lang)).replace(/^@ /, '');
+        const RHO = { sameRoom: () => `r_{c'}=r_c`, otherRoom: () => `r_{c'}\\ne r_c`, north: () => `i_c<i_{c'}`, south: () => `i_c>i_{c'}`, west: () => `j_c<j_{c'}`, east: () => `j_c>j_{c'}`,
+          rowDiff: r => `i_c-i_{c'}=${r.d}`, colDiff: r => `j_c-j_{c'}=${r.d}`, adjacent: () => `c'\\in\\mathcal{N}(c)` };
+        const rho = [].concat(c.rels || []).map(r => (RHO[r.t] || (() => r.t))(r)).join(',\\ ');
+        lines.push(`Q_{${K}}=\\{c\\in\\mathcal{C}: \\text{${esc(pred)}}\\}`);
+        lines.push(neg ? `${x(p)}+x_{q,c'}\\le 1\\qquad \\forall c,\\ q\\ne ${nm(p)},\\ c'\\in Q_{${K}}: ${rho}` : `${x(p)}\\le \\sum_{q\\ne ${nm(p)}}\\ \\sum_{c'\\in Q_{${K}}:\\ ${rho}} x_{q,c'}\\qquad \\forall c\\in\\mathcal{C}`);
+        if (c.Wh) sets.push({ K, cells: c.Wh, name: 'Q' });
       } else if (c.t === 'sameRoom') {
         lines.push(neg ? `${y(p)}+${y(q)}\\le 1\\qquad \\forall r\\in\\mathcal{R}` : `${y(p)}=${y(q)}\\qquad \\forall r\\in\\mathcal{R}`);
       } else if (c.t === 'rowDiff' || c.t === 'colDiff') {
@@ -122,7 +131,7 @@ const Latex = (() => {
     L.push('\\end{tabular}}');
     if (sets.length) {
       L.push(`\\subsection*{${esc(t('Data: squares of each clue set'))}}`, '\\begin{itemize}');
-      for (const s of sets) L.push(`\\item $S_{${s.K}}=\\{${cellList(s.cells)}\\}$`);
+      for (const s of sets) L.push(`\\item $${s.name || 'S'}_{${s.K}}=\\{${cellList(s.cells)}\\}$`);
       L.push('\\end{itemize}');
     }
     L.push('\\end{document}', '');

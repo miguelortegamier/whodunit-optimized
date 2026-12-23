@@ -111,9 +111,63 @@ const ClueParser = (() => {
     return { count: num || 1, suspects: /^(suspect|sospechos)/.test(m[2]) };
   }
 
+  function roomGroup(s, P) {
+    for (const w of new Set(s.split(/[^a-z0-9ñ]+/).filter(w => w.length >= 3))) {
+      const re = new RegExp(`^${w}\\s*(?:[a-z]|\\d+)$`), g = P.rooms.map((r, k) => k).filter(k => re.test(norm(P.rooms[k].name)));
+      if (g.length > 1) return g;
+    }
+    return [];
+  }
+  // “B was 8 columns west of someone who was beside a shelf”, “en la sala de I hay alguien junto a una planta al este”
+  const SOMEONE = /\b(alguien|otra persona|otro sospechoso|otra sospechosa|someone|somebody|another person|anyone|anybody|nadie)\b/;
+  const P2of = new WeakMap();
+  function someone(raw, P, L) {
+    const s = norm(raw), m = SOMEONE.exec(s); if (!m) return null;
+    const hits = find(s, L.people, normCase(raw), true);
+    if (hits.length !== 1 || hits[0].at > m.index) return null;
+    if (!P2of.has(P)) { const P2 = { ...P, people: [...P.people, { name: PH }] }; P2of.set(P, [P2, lookups(P2)]); }
+    const [P2, L2] = P2of.get(P), ph = P.people.length, p = P.people[hits[0].k].name, src = raw.trim();
+    // the name as written, so that one-letter names (matched with their capital) are still found
+    let left = s.slice(0, m.index).trim().replace(new RegExp(`(^|[^a-z0-9ñ])${norm(p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9ñ])`), (x, a) => a + p), right = s.slice(m.index + m[0].length).replace(/^[\s,]*(?:que|who|that)?\s*/, '');
+    // a bare direction at the end belongs to the other person: “alguien junto a una planta al este” (to the east of p)
+    const rels = [];
+    const DIRS = { este: 'west', east: 'west', oeste: 'east', west: 'east', norte: 'south', north: 'south', sur: 'north', south: 'north' };
+    right = right.replace(/,?\s*(?:al|to the|hacia el)\s+(este|oeste|norte|sur|east|west|north|south)\s*$/, (x, d) => { rels.push({ t: DIRS[d] }); return ''; });
+    const inner = sentence(`${PH} ${right}`, P2, L2);
+    if (!inner || inner.length !== 1 || inner[0].p !== PH || !SET.includes(inner[0].t)) return null;
+    const { p: _p, src: _s, only, suspects, ...who } = inner[0];
+    const out = [];
+    // “en la sala de I hay”, “B estaba en un aula con”: the same room; what comes before “con” is a clue about p of its own
+    if (/\b(con|with)$/.test(left)) {
+      rels.push({ t: 'sameRoom' });
+      const own = left.replace(/\s*\b(con|with)$/, '').trim();
+      if (own.split(' ').length > 2) { const r = sentence(own, P, L); if (r) out.push(...r.map(c => ({ ...c, src }))); }
+    } else if (/\b(sala|habitacion|cuarto|zona|room)\b/.test(left) && /\b(hay|habia|there (?:is|was))\b/.test(left)) rels.push({ t: 'sameRoom' });
+    else {
+      const two = sentence(`${left} ${PH}`, P2, L2) || [];
+      for (const c of two) {
+        const mine = c.p === p, d = c.d;
+        if (c.t === 'rowDiff') rels.push({ t: 'rowDiff', d: mine ? d : -d });
+        else if (c.t === 'colDiff') rels.push({ t: 'colDiff', d: mine ? d : -d });
+        else if (c.t === 'rowLess') rels.push({ t: mine ? 'north' : 'south' });
+        else if (c.t === 'colLess') rels.push({ t: mine ? 'west' : 'east' });
+        else if (c.t === 'sameRoom') rels.push({ t: c.neg ? 'otherRoom' : 'sameRoom' });
+        else if (c.t === 'adjacent') rels.push({ t: 'adjacent' });
+        else return null;
+      }
+    }
+    if (!rels.length) return null;
+    const neg = m[1] === 'nadie' || has(left, NEG);
+    out.push({ t: 'someone', p, rels, who, ...(neg ? { neg: true } : {}), src });
+    return out;
+  }
+
   function sentence(raw, P, L) {
     const s = norm(raw), out = [];
-    const hits = find(s, L.people, normCase(raw), true), rms = find(s, L.rooms), obs = find(s, L.objs);
+    const hits = find(s, L.people, normCase(raw), true), obs = find(s, L.objs);
+    let rms = find(s, L.rooms), group = false;
+    // “en un aula” with rooms AulaA and AulaB: any of the rooms whose name is that word plus a letter or a number
+    if (!rms.length) { const g = roomGroup(s, P); if (g.length > 1) { rms = g; group = true; } }
     const ppl = hits.map(h => h.k);
     // “East of B was D”: the relation comes first, so the person it describes is the second one named
     if (ppl.length >= 2 && hits[0].at > 0) {
@@ -188,6 +242,8 @@ const ClueParser = (() => {
         if (k != null) return [{ t: 'colDiff', p, q, d: west ? -k : k, src }];
         return [west !== neg ? { t: 'colLess', p, q, src } : { t: 'colLess', p: q, q: p, src }];
       }
+      // “J no estaba con F”, “Ana was with Bruno”: the same room
+      if (/\b(con|with)\b/.test(s)) return [{ t: 'sameRoom', p, q, ...(neg ? { neg: true } : {}), src }];
       return null;
       })();
       // with a room part, a negation belongs to it (“not in the same room”), not to the direction
@@ -207,7 +263,7 @@ const ClueParser = (() => {
     if (c != null) out.push({ t: 'col', p, k: c, ...(neg ? { neg: true } : {}), src });
     // several rooms or objects: only as alternatives (“in X or Y”, “neither X nor Y”); anything else is too ambiguous
     const alt = /\b(o|u|or|either|ni|nor|neither)\b/.test(s);
-    if ((obs.length > 1 || rms.length > 1) && !alt) return null;
+    if ((obs.length > 1 || (rms.length > 1 && !group)) && !alt) return null;
     const one = (list, names) => list.length > 1 ? list.map(k => names[k].name) : names[list[0]].name;
     // “the only person sitting on a chair”: nobody else is there
     const only = !neg && (/\b(only|la unica|el unico|unic[oa]|unicamente|nadie mas|no one else|nobody else)\b/.test(s) || /^(solo|solamente)\b/.test(s));
@@ -308,7 +364,7 @@ const ClueParser = (() => {
         }
         pair = ppl.length === 2 ? ppl : null;
         let r = null;
-        try { r = sentence(raw, P, L); } catch (e) { r = null; }
+        try { r = someone(raw, P, L) || sentence(raw, P, L); } catch (e) { r = null; }
         if (r && r.length) clues.push(...r); else unparsed.push(raw);
         // the next sentence continues with this one's subject: the only person named, or the one it starts with (“D was east of B.”)
         if (ppl.length === 1 || (ppl.length > 1 && hits[0].at === 0)) subject = ppl[0];

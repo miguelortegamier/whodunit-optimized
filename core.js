@@ -54,11 +54,31 @@ const Core = (() => {
       // how many people stood on (or next to) an object: the squares are kept in T, as nobody in particular is meant
       if (c.t === 'objCount') c.T = cells.filter(d => c.rel === 'beside' ? nb(d).some(e => c.Os.includes(e.o)) : c.Os.includes(d.o));
       if (c.t === 'edge') c.S = cells.filter(d => c.of === 'house' ? d.i === 0 || d.i === n - 1 || d.j === 0 || d.j === n - 1 : wall(d, -1, 0) || wall(d, 1, 0) || wall(d, 0, -1) || wall(d, 0, 1));
+      // “p was 8 columns west of someone who was beside a shelf”: the squares that someone could stand on (Q),
+      // and, for each square of p, the squares of Q in the stated relation to it (T)
+      if (c.t === 'someone') {
+        const w = c.who || {};
+        if (!SET.includes(w.t)) { err('Clue {i}: “who” must be a clue about one person (room, row, col, on, beside, rowWith, colWith, corner or edge)', { i: c.id + 1 }); continue; }
+        const sub = prepare({ ...P, clues: [{ ...w, p: P.people[0]?.name, neg: undefined, only: undefined }] });
+        for (const e of sub.errs) err('Clue {i}: ' + e.m, { ...e.v, i: c.id + 1 });
+        const S = new Set((sub.clues[0].S || []).map(d => d.i * n + d.j));
+        const rels = [].concat(c.rels || []);
+        if (!rels.length || rels.some(r => !REL[r.t])) { err('Clue {i}: unknown relation in “rels”', { i: c.id + 1 }); continue; }
+        c.Wh = cells.filter(d => occ(d) && S.has(d.i * n + d.j) !== !!w.neg);
+        c.Tof = d => c.Wh.filter(e => e !== d && rels.every(r => REL[r.t](d, e, r)));
+      }
     }
     return { P, n, N, V: P.victim, cells, at, occ, nb, clues, errors, errs, R: P.rooms.length, roles };
   }
 
   const SET = ['room', 'row', 'col', 'on', 'beside', 'rowWith', 'colWith', 'corner', 'edge'];
+  // how p's square d stands to the other person's square e (clue type someone)
+  const REL = {
+    sameRoom: (d, e) => d.r === e.r, otherRoom: (d, e) => d.r !== e.r,
+    north: (d, e) => d.i < e.i, south: (d, e) => d.i > e.i, west: (d, e) => d.j < e.j, east: (d, e) => d.j > e.j,
+    rowDiff: (d, e, r) => d.i - e.i === r.d, colDiff: (d, e, r) => d.j - e.j === r.d,
+    adjacent: (d, e) => d.r === e.r && Math.abs(d.i - e.i) + Math.abs(d.j - e.j) === 1
+  };
   const isRole = c => c.Ro != null && c.Ro >= 0 && (c.t === 'roleIs' || c.t === 'roleWith' || (SET.includes(c.t) && c.P == null));
   // ---------- Modelo PLE ----------
   function buildLP(W, cuts = []) {
@@ -94,6 +114,15 @@ const Core = (() => {
     for (const c of clues) {
       const tag = `pista_${c.id + 1}`;
       if (c.t === 'hidden') continue;
+      if (c.t === 'someone' && c.Tof) {
+        // x_p,d ≤ Σ_{q≠p} Σ_{e∈T(d)} x_q,e for every square d of p; neg: nobody stands on T(d) while p is on d
+        for (const d of free) {
+          const T = c.Tof(d), others = [...Array(N).keys()].filter(q => q !== c.P);
+          if (c.neg) { for (const q of others) for (const e of T) add(`${tag}_${d.i + 1}_${d.j + 1}_${q}_${e.i + 1}_${e.j + 1}`, lin([[1, X(c.P, d)], [1, X(q, e)]]), '<= 1'); }
+          else add(`${tag}_${d.i + 1}_${d.j + 1}`, lin([[1, X(c.P, d)], ...others.flatMap(q => T.map(e => [-1, X(q, e)]))]), '<= 0');
+        }
+        continue;
+      }
       if (isRole(c)) {
         const k = c.Ro;
         if (c.t === 'roleIs') {
@@ -207,6 +236,7 @@ const Core = (() => {
   function check(W, c, pos) {
     if (isRole(c)) return [...Array(W.N).keys()].some(p => fitsRole(W, c, pos, p));
     if (c.t === 'hidden') return true;
+    if (c.t === 'someone') { if (!c.Tof) return true; const T = c.Tof(pos[c.P]); return pos.some((x, q) => q !== c.P && x && T.includes(x)) !== !!c.neg; }
     const a = pos[c.P], b = pos[c.Q];
     const roomPeople = r => pos.filter((x, p) => x && x.r === r).length;
     let ok;
@@ -230,7 +260,7 @@ const Core = (() => {
     }
     return c.neg ? !ok : ok;
   }
-  const needs = c => isRole(c) || c.t === 'roomCount' || c.t === 'objCount' || c.t === 'noEmpty' || c.t === 'company' || c.only || c.t === 'alone' || c.t === 'aloneWith' ? 'all' : ('Q' in c ? [c.P, c.Q] : [c.P]);
+  const needs = c => isRole(c) || c.t === 'someone' || c.t === 'roomCount' || c.t === 'objCount' || c.t === 'noEmpty' || c.t === 'company' || c.only || c.t === 'alone' || c.t === 'aloneWith' ? 'all' : ('Q' in c ? [c.P, c.Q] : [c.P]);
   function victimOk(W, pos) {
     const v = pos[W.V]; return pos.filter(x => x.r === v.r).length === 2;
   }
@@ -292,6 +322,17 @@ const Core = (() => {
       case 'objCount': return `${c.count === 0 ? 'Nobody was' : `Exactly ${n(c.count, 'person').replace('persons', 'people')} ${c.count === 1 ? 'was' : 'were'}`} ${c.rel === 'beside' ? 'beside' : 'on'} a ${[].concat(c.obj).map(lc).join(' or a ')}`;
       case 'noEmpty': return 'No room was empty';
       case 'hidden': return `Exactly one of the suspects was the ${lc(c.role)}`;
+      case 'someone': {
+        const k = r => r.d === 0 ? 'the same' : Math.abs(r.d), pl = (r, w) => Math.abs(r.d) === 1 ? w : w + 's';
+        const R = { sameRoom: 'in the same room as', otherRoom: 'in a different room from', north: 'north of', south: 'south of', west: 'west of', east: 'east of', adjacent: 'right next to',
+          rowDiff: r => r.d === 0 ? 'in the same row as' : `${Math.abs(r.d)} ${pl(r, 'row')} ${r.d > 0 ? 'south' : 'north'} of`,
+          colDiff: r => r.d === 0 ? 'in the same column as' : `${Math.abs(r.d)} ${pl(r, 'column')} ${r.d > 0 ? 'east' : 'west'} of` };
+        const rs = [].concat(c.rels || []), room = rs.find(r => r.t === 'sameRoom' || r.t === 'otherRoom'), rest = rs.filter(r => r !== room);
+        const rel = (rest.length ? rest : [room]).map(r => typeof R[r.t] === 'function' ? R[r.t](r) : R[r.t] || r.t).join(' and ');
+        const who = (c.neg ? 'anyone' : 'someone') + (room && rest.length ? (room.t === 'sameRoom' ? ' in the same room' : ' in another room') : '');
+        const pred = describe({ ...(c.who || {}), p: '@' }, 'en').replace(/^@ /, '');
+        return `${c.p} was ${c.neg ? 'not ' : ''}${rel} ${who} who ${pred}`;
+      }
       case 'roleIs': return `${c.p} was ${no}the ${lc(c.role)}`;
       case 'roleWith': return `${c.p} was ${no}with the ${lc(c.role)}`;
       case 'company': return `${c.p} was in the room with exactly ${c.count === 1 ? 'one other' : c.count + ' other'} ${c.suspects ? (c.count === 1 ? 'suspect' : 'suspects') : (c.count === 1 ? 'person' : 'people')}${c.suspects ? ' (not the victim)' : ''}`;
@@ -325,6 +366,17 @@ const Core = (() => {
       case 'objCount': return `${c.count === 0 ? 'Nadie estaba' : `Exactamente ${n(c.count, 'persona estaba', 'personas estaban')}`} ${c.rel === 'beside' ? 'junto a' : 'sobre'} una casilla con ${orEs(c.obj, lc)}`;
       case 'noEmpty': return 'Ninguna habitación estaba vacía';
       case 'hidden': return `Exactamente uno de los sospechosos era el ${lc(c.role)}`;
+      case 'someone': {
+        const pl = (r, a, b) => Math.abs(r.d) === 1 ? a : b;
+        const R = { sameRoom: 'en la misma habitación que', otherRoom: 'en otra habitación que', north: 'al norte de', south: 'al sur de', west: 'al oeste de', east: 'al este de', adjacent: 'justo al lado de',
+          rowDiff: r => r.d === 0 ? 'en la misma fila que' : `${Math.abs(r.d)} ${pl(r, 'fila', 'filas')} al ${r.d > 0 ? 'sur' : 'norte'} de`,
+          colDiff: r => r.d === 0 ? 'en la misma columna que' : `${Math.abs(r.d)} ${pl(r, 'columna', 'columnas')} al ${r.d > 0 ? 'este' : 'oeste'} de` };
+        const rs = [].concat(c.rels || []), room = rs.find(r => r.t === 'sameRoom' || r.t === 'otherRoom'), rest = rs.filter(r => r !== room);
+        const rel = (rest.length ? rest : [room]).map(r => typeof R[r.t] === 'function' ? R[r.t](r) : R[r.t] || r.t).join(' y ');
+        const who = (c.neg ? 'nadie' : 'alguien') + (room && rest.length ? (room.t === 'sameRoom' ? ' de su misma habitación' : ' de otra habitación') : '');
+        const pred = describe({ ...(c.who || {}), p: '@' }, 'es').replace(/^@ /, '');
+        return `${c.p} ${c.neg ? 'no ' : ''}estaba ${rel} ${who} que ${pred}`;
+      }
       case 'roleIs': return `${c.p} ${no}era el ${lc(c.role)}`;
       case 'roleWith': return `${c.p} ${no}estaba con el ${lc(c.role)}`;
       case 'company': return `${c.p} estaba en su habitación con exactamente ${c.count === 1 ? (c.suspects ? 'otro sospechoso' : 'otra persona') : c.count + (c.suspects ? ' sospechosos más' : ' personas más')}${c.suspects ? ' (no la víctima)' : ''}`;
@@ -333,7 +385,7 @@ const Core = (() => {
   }
   // comprobación de una pista con posiciones parciales: true / false / null (aún no se puede saber)
   function status(W, c, pos) {
-    const need = isRole(c) || c.t === 'roomCount' || c.t === 'objCount' || c.t === 'noEmpty' || c.t === 'company' || c.only || c.t === 'alone' || c.t === 'aloneWith' ? [...Array(W.N).keys()] : ('Q' in c ? [c.P, c.Q] : [c.P]);
+    const need = isRole(c) || c.t === 'someone' || c.t === 'roomCount' || c.t === 'objCount' || c.t === 'noEmpty' || c.t === 'company' || c.only || c.t === 'alone' || c.t === 'aloneWith' ? [...Array(W.N).keys()] : ('Q' in c ? [c.P, c.Q] : [c.P]);
     if (need.some(p => !pos[p])) return null;
     return check(W, c, pos);
   }

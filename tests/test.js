@@ -96,6 +96,19 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
     const Wd = Core.prepare({ ...dup, clues: [{ t: 'beside', p: 'Anna', obj: 'Plant' }] });
     assert(Wd.clues[0].Os.length === 2 && Wd.clues[0].S.length > 0, 'core: a duplicated object name covers every object with that name');
   }
+  // someone unnamed: only true relations are feasible (the case has a unique solution)
+  {
+    const SO = (c, want) => { const W2 = Core.prepare({ ...P, clues: [...P.clues, c] }); const lp = h.solve(Core.buildLP(W2)).Status, cp = Core.solveCP(W2, 1).sols.length ? 'Optimal' : 'Infeasible'; assert(lp === want && cp === want, `someone: ${Core.describe(c)} → ${want} (LP ${lp}, CP ${cp})`); };
+    const A = sol[0], others = sol.filter((c, k) => k !== 0);
+    const T = others[0], d = A.j - T.j;
+    const probe = Core.prepare({ ...P, clues: [{ t: 'room', p: 'Anna', room: P.rooms[T.r].name }] }).clues[0];
+    SO({ t: 'someone', p: 'Anna', rels: [{ t: 'colDiff', d }], who: { t: 'room', room: P.rooms[T.r].name } }, 'Optimal');
+    const bad = [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].find(x => !others.some(c => c.r === T.r && A.j - c.j === x));
+    SO({ t: 'someone', p: 'Anna', rels: [{ t: 'colDiff', d: bad }], who: { t: 'room', room: P.rooms[T.r].name } }, 'Infeasible');
+    SO({ t: 'someone', p: 'Anna', neg: true, rels: [{ t: 'colDiff', d }], who: { t: 'room', room: P.rooms[T.r].name } }, 'Infeasible');
+    const mates = others.some(c => c.r === A.r);
+    SO({ t: 'someone', p: 'Anna', rels: [{ t: 'sameRoom' }], who: { t: 'room', room: P.rooms[A.r].name } }, mates ? 'Optimal' : 'Infeasible');
+  }
   const emptyRoom = P.rooms.findIndex((r, i) => W.cells.some(d => d.r === i && W.occ(d)) && !sol.some(c => c.r === i));
   T({ t: 'noEmpty' }, emptyRoom < 0 ? 'Optimal' : 'Infeasible');
   for (const [i, r] of P.rooms.entries()) T({ t: 'roomCount', room: r.name, count: 0, neg: true }, sol.some(c => c.r === i) ? 'Optimal' : 'Infeasible');
@@ -150,6 +163,15 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
     assert(JSON.stringify(r.clues.map(strip)) === JSON.stringify([{ t: 'hidden', role: 'forajido' }, { t: 'beside', obj: 'Table', role: 'forajido' }, { t: 'roleIs', p: 'Diego', role: 'forajido', neg: true }, { t: 'beside', p: 'Diego', obj: 'Chair' }, { t: 'on', p: 'Anna', obj: 'Chair' }, { t: 'roleWith', p: 'Anna', role: 'forajido' }, { t: 'rowLess', p: 'Anna', q: 'Elena' }, { t: 'sameRoom', p: 'Elena', q: 'Anna', neg: true }]) && !r.unparsed.length, 'rules: a hidden role (forajido) and the clues about it: ' + JSON.stringify(r.clues.map(strip)) + JSON.stringify(r.unparsed));
   }
   assert(JSON.stringify(CP.parse('Elena estaba al sur de Anna,\nElena estaba en una zona diferente.', P).clues.map(strip)) === JSON.stringify([{ t: 'rowLess', p: 'Anna', q: 'Elena' }, { t: 'sameRoom', p: 'Elena', q: 'Anna', neg: true }]), 'rules: “in a different zone” on its own line refers to the other person of the sentence before');
+  {
+    const r = CP.parse('Anna estaba 2 columnas al oeste de alguien que está junto a una planta.\nBruno estaba 3 filas al sur de alguien sentado en una silla.\nEn la sala de Clara hay alguien junto a una mesa al este.\nDiego was in the kitchen with another person who was sitting on a chair.\nElena no estaba con Anna.', P);
+    assert(JSON.stringify(r.clues.map(strip)) === JSON.stringify([
+      { t: 'someone', p: 'Anna', rels: [{ t: 'colDiff', d: -2 }], who: { t: 'beside', obj: 'Plant' } },
+      { t: 'someone', p: 'Bruno', rels: [{ t: 'rowDiff', d: 3 }], who: { t: 'on', obj: 'Chair' } },
+      { t: 'someone', p: 'Clara', rels: [{ t: 'west' }, { t: 'sameRoom' }], who: { t: 'beside', obj: 'Table' } },
+      { t: 'room', p: 'Diego', room: 'Kitchen' }, { t: 'someone', p: 'Diego', rels: [{ t: 'sameRoom' }], who: { t: 'on', obj: 'Chair' } },
+      { t: 'sameRoom', p: 'Elena', q: 'Anna', neg: true }]) && !r.unparsed.length, 'rules: “… of someone who …” gives the property to the other person: ' + JSON.stringify(r.clues.map(strip)) + JSON.stringify(r.unparsed));
+  }
   assert(CP.parse('La víctima no es uno de los sospechosos.', P).known.length === 1, 'rules: “the victim is not a suspect” restates the rules');
   const k1 = CP.parse('Victor, the victim. He was alone with the murderer.', P);
   assert(k1.clues.length === 0 && k1.unparsed.length === 0 && k1.known.length === 2, 'rules: sentences that restate the murder rule are recognised, not errors');
@@ -171,7 +193,8 @@ const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exitCode
     { t: 'company', p: 'Diego', count: 1, suspects: false }, { t: 'on', p: 'Anna', obj: ['Rug', 'Chair'] }, { t: 'row', p: 'Anna', k: 1, only: true }, { t: 'room', p: 'Clara', room: ['Kitchen', 'Bathroom'], neg: true },
     { t: 'rowWith', p: 'Elena', obj: 'Plant' }, { t: 'colWith', p: 'Clara', obj: ['Table', 'Bed'] }, { t: 'corner', p: 'Clara' }, { t: 'corner', p: 'Anna', of: 'house' }, { t: 'edge', p: 'Bruno' }, { t: 'edge', p: 'Elena', of: 'house', neg: true },
     { t: 'objCount', obj: 'Chair', count: 1 }, { t: 'objCount', obj: ['Plant', 'Table'], count: 2, rel: 'beside' }, { t: 'noEmpty' }, { t: 'roomCount', room: 'Garden', count: 0, neg: true }, { t: 'beside', p: 'Bruno', obj: 'Table', only: true, suspects: true },
-    { t: 'hidden', role: 'Outlaw' }, { t: 'beside', role: 'Outlaw', obj: 'Table' }, { t: 'roleIs', p: 'Diego', role: 'Outlaw', neg: true }, { t: 'roleWith', p: 'Anna', role: 'Outlaw' }];
+    { t: 'hidden', role: 'Outlaw' }, { t: 'beside', role: 'Outlaw', obj: 'Table' }, { t: 'roleIs', p: 'Diego', role: 'Outlaw', neg: true }, { t: 'roleWith', p: 'Anna', role: 'Outlaw' },
+    { t: 'someone', p: 'Anna', rels: [{ t: 'colDiff', d: -2 }, { t: 'sameRoom' }], who: { t: 'beside', obj: 'Plant' } }, { t: 'someone', p: 'Bruno', neg: true, rels: [{ t: 'north' }], who: { t: 'on', obj: 'Chair' } }];
   const m = Latex.build(Core.prepare({ ...P, clues: all }), { describe: Core.describe });
   const clues = m.sections.find(s => s.title === 'Clues').items;
   assert(clues.length === all.length && clues.every(it => it.math), 'latex: every clue type gets a formula');
