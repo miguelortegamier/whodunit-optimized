@@ -237,7 +237,6 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
         <button id="eLP" aria-pressed="true" data-t>Integer program · HiGHS</button>
         <button id="eCP" aria-pressed="false" data-t>Constraint search</button>
       </div>
-      <label class="chk"><input type="checkbox" id="uniq" checked> <span data-t>Check uniqueness</span></label>
     </div>
     <div class="row" style="margin-top:12px"><button id="go" class="pri" data-t>Solve</button><span id="engineMsg" class="mini"></span></div>
     <div id="result"></div>
@@ -254,13 +253,13 @@ details summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;alig
 </main>
 <footer style="max-width:1240px;margin:auto;padding:0 20px 40px;color:var(--mute);font-size:14px"><p data-t="html">Solvers: <a href="https://highs.dev/" target="_blank" rel="noopener">HiGHS</a> for the integer program, run in the browser through <a href="https://github.com/lovasoa/highs-js" target="_blank" rel="noopener">highs-js</a> (WebAssembly); the constraint search is our own code, <a href="https://github.com/miguelortegamier/whodunit-optimized/blob/main/core.js" target="_blank" rel="noopener">core.js</a>. Formulas: <a href="https://katex.org/" target="_blank" rel="noopener">KaTeX</a>. Source code: <a href="https://github.com/miguelortegamier/whodunit-optimized" target="_blank" rel="noopener">github.com/miguelortegamier/whodunit-optimized</a>.</p><p data-t="html">Inspired by <a href="https://murdoku.com/" target="_blank" rel="noopener">Murdoku</a> by Manuel Garand. Murdoku™ is a trademark of Digivoid Studios Inc. This is an independent, non-commercial educational demo, not affiliated with or endorsed by them. Provided as is.</p></footer>
 
-<script src="i18n.es.js?v=20261223a"></script>
-<script src="i18n.js?v=20261223a"></script>
-<script src="catalog.js?v=20261223a"></script>
-<script src="core.js?v=20261223a"></script>
-<script src="parser.js?v=20261223a"></script>
-<script src="latex.js?v=20261223a"></script>
-<script src="analysis.js?v=20261223a"></script>
+<script src="i18n.es.js?v=20261223b"></script>
+<script src="i18n.js?v=20261223b"></script>
+<script src="catalog.js?v=20261223b"></script>
+<script src="core.js?v=20261223b"></script>
+<script src="parser.js?v=20261223b"></script>
+<script src="latex.js?v=20261223b"></script>
+<script src="analysis.js?v=20261223b"></script>
 <script>
 {
 const SAMPLE = {"n": 6, "rooms": [{"name": "Living room", "color": "#f4c95d"}, {"name": "Kitchen", "color": "#8fd1b4"}, {"name": "Bedroom", "color": "#b9a7e8"}, {"name": "Bathroom", "color": "#8cc6ef"}, {"name": "Garden", "color": "#a8d672"}], "objectTypes": [{"name": "Chair", "occ": true, "icon": "chair"}, {"name": "Rug", "occ": true, "icon": "rug"}, {"name": "Bed", "occ": true, "icon": "bed"}, {"name": "Table", "occ": false, "icon": "table"}, {"name": "Plant", "occ": false, "icon": "plant"}, {"name": "Bookshelf", "occ": false, "icon": "shelf"}], "cellRoom": [[0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1], [2, 2, 3, 3, 1, 1], [2, 2, 3, 3, 4, 4], [2, 2, 4, 4, 4, 4], [2, 2, 4, 4, 4, 4]], "cellObj": [[null, 1, 1, 3, null, null], [5, null, null, 3, null, null], [5, null, null, null, null, 0], [null, null, null, null, 0, null], [null, 2, null, null, 4, null], [null, 2, null, null, null, null]], "people": [{"name": "Anna"}, {"name": "Bruno"}, {"name": "Clara"}, {"name": "Diego"}, {"name": "Elena"}, {"name": "Victor"}], "victim": 5, "clues": [{"t": "on", "p": "Anna", "obj": "Rug", "src": "Anna was standing on a rug."}, {"t": "beside", "p": "Bruno", "obj": "Table", "src": "Bruno was beside a table."}, {"t": "room", "p": "Clara", "room": "Bathroom", "src": "Clara was in the bathroom."}, {"t": "on", "p": "Diego", "obj": "Bed", "src": "Diego was lying on a bed."}, {"t": "beside", "p": "Elena", "obj": "Plant", "src": "Elena was next to a plant."}], "clueText": "Anna was standing on a rug.\nBruno was beside a table.\nClara was in the bathroom.\nDiego was lying on a bed.\nElena was next to a plant."};
@@ -303,7 +302,8 @@ function renderBoard() {
   const sol = result && result.sols && result.sols[shown];
   const who = {};
   if (sol) sol.forEach((c, p) => who[c.i + ',' + c.j] = p);
-  const mur = sol ? murderer(sol) : -1;
+  // a murderer is only named when the solution is unique
+  const mur = sol && result.u === 'unica' ? murderer(sol) : -1;
   let h = '';
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const r = P.cellRoom[i][j], o = P.cellObj[i][j], ot = o != null ? P.objectTypes[o] : null;
@@ -320,7 +320,7 @@ function renderBoard() {
   $('legend').innerHTML = P.rooms.map(r => `<span><i style="background:${esc(r.color)}"></i>${esc(r.name)}</span>`).join('') +
     (sol ? P.people.map((q, k) => `<span><b>${esc(initials(q.name))}</b> ${esc(q.name)}</span>`).join('') : '');
   const v = $('verdict');
-  if (sol) { v.hidden = false; v.innerHTML = t('<b>{who}</b> was alone with {victim}: the murderer.', { who: esc(P.people[mur]?.name), victim: esc(P.people[P.victim].name) }); }
+  if (sol && mur >= 0) { v.hidden = false; v.innerHTML = t('<b>{who}</b> was alone with {victim}: the murderer.', { who: esc(P.people[mur]?.name), victim: esc(P.people[P.victim].name) }); }
   else v.hidden = true;
 }
 function murderer(sol) { const v = sol[P.victim]; return sol.findIndex((c, p) => p !== P.victim && c.r === v.r); }
@@ -706,13 +706,14 @@ function renderResult() {
   }
   const mk = s => P.people.map((p, k) => `<tr><td>${esc(p.name)}${k === P.victim ? ' ' + t('(victim)') : ''}</td><td>${esc(P.rooms[s[k].r]?.name)}</td><td>${where(s[k])}</td></tr>`).join('');
   const u = R.u, uniqTxt = u === 'unica' ? t('Yes') : u === 'otra' ? t('No') : u === 'limite' ? '?' : '—';
+  const named = u === 'unica';
   out.innerHTML = `<div class="stat">
-      <div><b>${esc(P.people[murderer(sols[0])]?.name)}</b><span>${t('murderer')}</span></div>
-      ${(R.W?.roles || []).map((r, k) => { const cs = Core.roleCandidates(R.W, sols[shown], k); return `<div><b translate="no">${cs.map(p => esc(P.people[p].name)).join(' / ') || '—'}</b><span translate="no">${esc(String(r).toLowerCase())}</span></div>`; }).join('')}
+      <div><b>${named ? esc(P.people[murderer(sols[0])]?.name) : '?'}</b><span>${t('murderer')}</span></div>
+      ${(named ? R.W?.roles || [] : []).map((r, k) => { const cs = Core.roleCandidates(R.W, sols[shown], k); return `<div><b translate="no">${cs.map(p => esc(P.people[p].name)).join(' / ') || '—'}</b><span translate="no">${esc(String(r).toLowerCase())}</span></div>`; }).join('')}
       <div><b>${fmt(R.ms)}</b><span>${R.engine === 'cp' ? t('time · {n} nodes', { n: R.nodes }) : t('time')}</span></div>
       <div><b>${uniqTxt}</b><span>${t('unique solution')}</span></div></div>
     ${u === 'unica' ? `<div class="msg good">${R.engine === 'lp' ? t('Adding the cut Σ x<sub>p,c*(p)</sub> ≤ {k}, which excludes this solution, makes the model infeasible: the solution is unique.', { k: P.n - 1 }) : t('Exhaustive search finds no other solution: it is unique.')}</div>` : ''}
-    ${u === 'otra' ? `<div class="msg bad">${t('There is at least one other solution: clues are missing or one was mistranslated.')} <button id="flip" style="margin-left:6px">${shown ? t('Show the first') : t('Show the other')}</button></div>` : ''}
+    ${u === 'otra' ? `<div class="msg bad">${t('There is more than one solution, so the murderer cannot be named: clues are missing or one was mistranslated.')} <button id="flip" style="margin-left:6px">${shown ? t('Show the first') : t('Show the other')}</button></div>` : ''}
     ${u === 'limite' ? `<div class="msg">${t('The search hit its node limit before confirming uniqueness; use the integer program.')}</div>` : ''}
     <div class="scroll" style="margin-top:12px"><table style="width:100%;border-collapse:collapse" class="sol"><thead><tr><th>${t('Person')}</th><th>${t('Room')}</th><th>${t('Position')}</th></tr></thead><tbody id="solBody">${mk(sols[shown])}</tbody></table></div>`;
   if (u === 'unica') out.insertAdjacentHTML('beforeend', analysisHTML('need'));
@@ -739,18 +740,18 @@ $('go').onclick = async () => {
       status = r.Status;
       if (r.Status === 'Optimal') {
         sols.push(Core.parseSol(W, r));
-        if ($('uniq').checked) { const r2 = h.solve(Core.buildLP(W, [sols[0]])); if (r2.Status === 'Optimal') sols.push(Core.parseSol(W, r2)); u = r2.Status === 'Optimal' ? 'otra' : 'unica'; }
+        { const r2 = h.solve(Core.buildLP(W, [sols[0]])); if (r2.Status === 'Optimal') sols.push(Core.parseSol(W, r2)); u = r2.Status === 'Optimal' ? 'otra' : 'unica'; }
       }
     } else {
-      const r = Core.solveCP(W, $('uniq').checked ? 2 : 1);
+      const r = Core.solveCP(W, 2);
       sols = r.sols; status = sols.length ? 'Optimal' : (r.complete ? 'Infeasible' : 'Search limit');
-      if ($('uniq').checked && sols.length) u = sols.length > 1 ? 'otra' : r.complete ? 'unica' : 'limite';
+      if (sols.length) u = sols.length > 1 ? 'otra' : r.complete ? 'unica' : 'limite';
       nodes = r.nodes;
     }
   } catch (e) { R = { fail: e.m ? e : { m: String(e.message || e) } }; $('go').disabled = false; renderResult(); return; }
   const ms = performance.now() - t0;
   $('go').disabled = false;
-  result = { sols }; shown = 0;
+  result = { sols, u }; shown = 0;
   R = { sols, status, ms, u, nodes, engine, lp: true, nv, nc, W };
   renderBoard(); renderResult();
 };

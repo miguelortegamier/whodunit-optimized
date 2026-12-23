@@ -141,7 +141,7 @@ const I18N_ES = {
   'Solve': 'Resolver',
   'Binary variables x<sub>p,i,j</sub> = 1 if person p stands on square (i, j). Rules: one square per person, one person per row and per column, blocked squares empty, and exactly one other person in the victim’s room.':
     'Variables binarias x<sub>p,i,j</sub> = 1 si la persona p ocupa la casilla (i, j). Reglas: una casilla por persona, una persona por fila y por columna, casillas bloqueadas vacías y exactamente otra persona en la habitación de la víctima.',
-  'Engine': 'Motor', 'Integer program · HiGHS': 'Programa entero · HiGHS', 'Constraint search': 'Búsqueda con restricciones', 'Check uniqueness': 'Comprobar unicidad',
+  'Engine': 'Motor', 'Integer program · HiGHS': 'Programa entero · HiGHS', 'Constraint search': 'Búsqueda con restricciones',
   'Show the integer program (LP format)': 'Ver el programa entero (formato LP)', 'Copy model': 'Copiar modelo',
   'Inspired by <a href="https://murdoku.com/" target="_blank" rel="noopener">Murdoku</a> by Manuel Garand. Murdoku™ is a trademark of Digivoid Studios Inc. This is an independent, non-commercial educational demo, not affiliated with or endorsed by them. Provided as is.':
     'Inspirado en <a href="https://murdoku.com/" target="_blank" rel="noopener">Murdoku</a>, de Manuel Garand. Murdoku™ es una marca de Digivoid Studios Inc. Esta es una demo educativa independiente y sin ánimo de lucro, sin vínculo con ellos ni aval suyo. Se ofrece tal cual.',
@@ -186,7 +186,7 @@ const I18N_ES = {
   'Adding the cut Σ x<sub>p,c*(p)</sub> ≤ {k}, which excludes this solution, makes the model infeasible: the solution is unique.':
     'Al añadir el corte Σ x<sub>p,c*(p)</sub> ≤ {k}, que excluye esta solución, el modelo se vuelve infactible: la solución es única.',
   'Exhaustive search finds no other solution: it is unique.': 'La búsqueda exhaustiva no encuentra otra solución: es única.',
-  'There is at least one other solution: clues are missing or one was mistranslated.': 'Hay al menos otra solución: faltan pistas o alguna se ha traducido mal.',
+  'There is more than one solution, so the murderer cannot be named: clues are missing or one was mistranslated.': 'Hay más de una solución, así que no se puede señalar al asesino: faltan pistas o alguna se ha traducido mal.',
   'Show the first': 'Ver la primera', 'Show the other': 'Ver la otra',
   'The search hit its node limit before confirming uniqueness; use the integer program.': 'La búsqueda llegó a su límite de nodos antes de confirmar la unicidad; usa el programa entero.',
   'Position': 'Posición',

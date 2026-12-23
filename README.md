@@ -19,7 +19,7 @@ Four acts, designed both to be projected in class (button **Present**: full scre
 
 ## Under the hood (lab.html)
 
-The full tool: draw any case (4 × 4 to 25 × 25), write the clues, solve the binary integer program with HiGHS or with a constraint search, check uniqueness with a no-good cut, and inspect the LP model.
+The full tool: draw any case (4 × 4 to 25 × 25), write the clues, solve the binary integer program with HiGHS or with a constraint search, check uniqueness with a no-good cut (always: the murderer is only named when the solution is unique), and inspect the LP model.
 
 ### My cases
 
